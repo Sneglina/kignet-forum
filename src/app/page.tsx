@@ -1,10 +1,24 @@
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { getCurrentUser } from "@/lib/auth";
-import { FORUM_CATEGORIES, isValidCategory } from "@/types/forum";
+import { prisma } from "@/lib/prisma";
+import {
+  CATEGORY_MAP,
+  FORUM_CATEGORIES,
+  isValidCategory,
+} from "@/types/forum";
 
 interface HomePageProps {
-  searchParams: Promise<{ category?: string }>;
+  searchParams: Promise<{ category?: string; q?: string }>;
+}
+
+function formatShortDate(date: Date): string {
+  return new Intl.DateTimeFormat("zh-CN", {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
 }
 
 export default async function HomePage({ searchParams }: HomePageProps) {
@@ -14,48 +28,94 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     params.category && isValidCategory(params.category)
       ? params.category
       : undefined;
+  const query = (params.q ?? "").trim();
+
+  const where: {
+    category?: string;
+    OR?: Array<{ title?: { contains: string }; content?: { contains: string } }>;
+  } = {};
+
+  if (activeCategory) {
+    where.category = activeCategory;
+  }
+  if (query) {
+    where.OR = [
+      { title: { contains: query } },
+      { content: { contains: query } },
+    ];
+  }
+
+  const posts = await prisma.post.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    include: {
+      author: {
+        select: { id: true, username: true },
+      },
+      images: {
+        orderBy: { order: "asc" },
+        take: 1,
+        select: { url: true },
+      },
+      _count: {
+        select: { replies: true, images: true },
+      },
+    },
+  });
 
   return (
     <AppShell user={user} activePath="/" activeCategory={activeCategory}>
       <div className="mx-auto grid max-w-[1140px] gap-6 xl:grid-cols-[1fr_280px]">
         {/* 主内容列 */}
         <section className="space-y-4">
+          {/* 顶部版块与搜索条 */}
           <div className="rounded-xl border border-[#E5E9F0] bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h1 className="text-lg font-semibold text-[#18181B]">
                   {activeCategory
-                    ? FORUM_CATEGORIES.find((c) => c.id === activeCategory)?.label
+                    ? CATEGORY_MAP[activeCategory].label
                     : "全部动态"}
                 </h1>
-                <p className="mt-1 text-sm text-[#71717A]">
+                <p className="mt-1 text-xs text-[#71717A]">
                   {activeCategory
-                    ? FORUM_CATEGORIES.find((c) => c.id === activeCategory)?.description
-                    : "Kigurumi 影像分享与日常轻松交流社区（专注同好互动，无交易功能）"}
+                    ? CATEGORY_MAP[activeCategory].description
+                    : `共 ${posts.length} 篇帖子 · 专注同好交流与美照分享，无交易功能`}
                 </p>
               </div>
-              {user ? (
-                <span className="rounded-full bg-[#EEF2FF] px-3 py-1 text-xs font-medium text-[#3B5BDB]">
-                  已登录：{user.username}
-                </span>
-              ) : (
-                <Link
-                  href="/register"
-                  className="rounded-lg border border-[#E5E9F0] bg-[#F5F7FA] px-3 py-1.5 text-xs font-medium text-[#18181B] transition-colors hover:border-[#CBD5E1]"
+
+              <form
+                action="/"
+                method="GET"
+                className="flex w-full items-center gap-2 sm:w-auto"
+              >
+                {activeCategory && (
+                  <input type="hidden" name="category" value={activeCategory} />
+                )}
+                <input
+                  type="text"
+                  name="q"
+                  defaultValue={query}
+                  placeholder="搜索标题或正文..."
+                  className="w-full rounded-lg border border-[#E5E9F0] bg-[#F5F7FA] px-3 py-1.5 text-xs text-[#18181B] outline-none transition-colors focus:border-[#3B5BDB] focus:bg-white sm:w-52"
+                />
+                <button
+                  type="submit"
+                  className="shrink-0 rounded-lg border border-[#E5E9F0] bg-white px-3 py-1.5 text-xs font-medium text-[#52525B] transition-colors hover:bg-[#F5F7FA]"
                 >
-                  注册后即可发帖与回复
-                </Link>
-              )}
+                  搜索
+                </button>
+              </form>
             </div>
 
-            {/* 移动端版块切换 */}
-            <div className="mt-4 flex flex-wrap gap-2 lg:hidden">
+            {/* 版块筛选胶囊 */}
+            <div className="mt-4 flex flex-wrap gap-2">
               <Link
-                href="/"
-                className={`rounded-full px-3 py-1 text-xs font-medium ${
+                href={query ? `/?q=${encodeURIComponent(query)}` : "/"}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                   !activeCategory
                     ? "bg-[#3B5BDB] text-white"
-                    : "border border-[#E5E9F0] bg-white text-[#52525B]"
+                    : "border border-[#E5E9F0] bg-white text-[#52525B] hover:border-[#CBD5E1]"
                 }`}
               >
                 全部
@@ -63,11 +123,13 @@ export default async function HomePage({ searchParams }: HomePageProps) {
               {FORUM_CATEGORIES.map((cat) => (
                 <Link
                   key={cat.id}
-                  href={`/?category=${cat.id}`}
-                  className={`rounded-full px-3 py-1 text-xs font-medium ${
+                  href={`/?category=${cat.id}${
+                    query ? `&q=${encodeURIComponent(query)}` : ""
+                  }`}
+                  className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                     activeCategory === cat.id
                       ? "bg-[#3B5BDB] text-white"
-                      : "border border-[#E5E9F0] bg-white text-[#52525B]"
+                      : "border border-[#E5E9F0] bg-white text-[#52525B] hover:border-[#CBD5E1]"
                   }`}
                 >
                   {cat.label}
@@ -76,15 +138,94 @@ export default async function HomePage({ searchParams }: HomePageProps) {
             </div>
           </div>
 
-          {/* 阶段 4 帖子列表占位说明 */}
-          <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-white p-10 text-center">
-            <p className="text-sm font-medium text-[#18181B]">
-              账号与导航框架已就绪，还没有帖子数据
-            </p>
-            <p className="mt-1.5 text-xs text-[#71717A]">
-              下一阶段（阶段 4）将接入美照上传、普通发帖、帖子列表与详情页。
-            </p>
-          </div>
+          {/* 帖子卡片列表 */}
+          {posts.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-white p-10 text-center">
+              <p className="text-sm font-medium text-[#18181B]">
+                {query ? "没有找到匹配的帖子" : "这里还没有帖子"}
+              </p>
+              <p className="mt-1.5 text-xs text-[#71717A]">
+                {user
+                  ? "去发第一篇美照返图或日常闲聊吧。"
+                  : "登录或注册后即可发布帖子和上传美照。"}
+              </p>
+              <div className="mt-4">
+                <Link
+                  href={user ? "/posts/new" : "/register"}
+                  className="inline-flex rounded-lg bg-[#3B5BDB] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#314DC0]"
+                >
+                  {user ? "+ 发布第一篇帖子" : "注册后发帖"}
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {posts.map((post) => {
+                const coverUrl = post.images[0]?.url;
+                const categoryMeta = isValidCategory(post.category)
+                  ? CATEGORY_MAP[post.category]
+                  : null;
+                return (
+                  <Link
+                    key={post.id}
+                    href={`/posts/${post.id}`}
+                    className="group flex flex-col overflow-hidden rounded-xl border border-[#E5E9F0] bg-white transition-colors hover:border-[#CBD5E1]"
+                  >
+                    {coverUrl && (
+                      <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#F5F7FA]">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={coverUrl}
+                          alt={post.title}
+                          className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                        />
+                        {post._count.images > 1 && (
+                          <span className="absolute bottom-2 right-2 rounded-md bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white">
+                            {post._count.images} 图
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="flex flex-1 flex-col p-4">
+                      <div className="flex items-center gap-2">
+                        {categoryMeta && (
+                          <span className="rounded bg-[#EEF2FF] px-2 py-0.5 text-[10px] font-medium text-[#3B5BDB]">
+                            {categoryMeta.label}
+                          </span>
+                        )}
+                        <span className="text-[11px] text-[#71717A]">
+                          {formatShortDate(post.createdAt)}
+                        </span>
+                      </div>
+
+                      <h2 className="mt-2 line-clamp-2 text-[15px] font-semibold leading-snug text-[#18181B] group-hover:text-[#3B5BDB]">
+                        {post.title}
+                      </h2>
+
+                      {post.content && (
+                        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#52525B]">
+                          {post.content}
+                        </p>
+                      )}
+
+                      <div className="mt-auto flex items-center justify-between border-t border-[#F1F5F9] pt-3 text-[11px] text-[#71717A]">
+                        <span className="flex items-center gap-1.5">
+                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#3B5BDB]/10 text-[10px] font-semibold text-[#3B5BDB]">
+                            {post.author.username.slice(0, 1).toUpperCase()}
+                          </span>
+                          <span className="font-medium text-[#52525B]">
+                            {post.author.username}
+                          </span>
+                        </span>
+                        <span>{post._count.replies} 回复</span>
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
         </section>
 
         {/* 右侧轻量信息栏 */}
