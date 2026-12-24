@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { PostActions } from "@/components/PostActions";
 import { PostImageGallery } from "@/components/PostImageGallery";
+import { ReplySection } from "@/components/ReplySection";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { CATEGORY_MAP, isValidCategory } from "@/types/forum";
@@ -34,6 +35,14 @@ export default async function PostDetailPage({ params }: PostDetailPageProps) {
       images: {
         orderBy: { order: "asc" },
         select: { id: true, url: true, order: true },
+      },
+      replies: {
+        orderBy: { createdAt: "asc" },
+        include: {
+          author: {
+            select: { id: true, username: true, role: true },
+          },
+        },
       },
       _count: {
         select: { replies: true },
@@ -121,15 +130,18 @@ export default async function PostDetailPage({ params }: PostDetailPageProps) {
           )}
         </article>
 
-        {/* 阶段 5 回复区占位 */}
-        <section className="rounded-xl border border-[#E5E9F0] bg-white p-6">
-          <h2 className="text-sm font-semibold text-[#18181B]">
-            全部回复（{post._count.replies}）
-          </h2>
-          <p className="mt-2 text-xs text-[#71717A]">
-            下一阶段（阶段 5）将在这里接入盖楼回复与删除回复功能。
-          </p>
-        </section>
+        {/* 盖楼回复区 */}
+        <ReplySection
+          postId={post.id}
+          initialReplies={post.replies.map((reply) => ({
+            id: reply.id,
+            content: reply.content,
+            createdAt: reply.createdAt.toISOString(),
+            author: reply.author,
+          }))}
+          currentUserId={user?.id ?? null}
+          currentUserRole={user?.role ?? null}
+        />
       </div>
     </AppShell>
   );
