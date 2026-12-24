@@ -5,6 +5,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isValidCategory, type PostCategory } from "@/types/forum";
 
+export const dynamic = "force-dynamic";
+
 interface EditPostPageProps {
   params: Promise<{ id: string }>;
 }
@@ -40,6 +42,7 @@ export default async function EditPostPage({ params }: EditPostPageProps) {
   return (
     <AppShell user={user} activePath={`/posts/${id}/edit`} activeCategory={category}>
       <PostForm
+        key={`edit-${post.id}-${post.updatedAt.getTime()}`}
         mode="edit"
         postId={post.id}
         initialData={{

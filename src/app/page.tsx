@@ -151,7 +151,13 @@ export default async function HomePage({ searchParams }: HomePageProps) {
               </p>
               <div className="mt-4">
                 <Link
-                  href={user ? "/posts/new" : "/register"}
+                  href={
+                    user
+                      ? activeCategory
+                        ? `/posts/new?category=${activeCategory}`
+                        : "/posts/new"
+                      : "/register"
+                  }
                   className="inline-flex rounded-lg bg-[#3B5BDB] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#314DC0]"
                 >
                   {user ? "+ 发布第一篇帖子" : "注册后发帖"}

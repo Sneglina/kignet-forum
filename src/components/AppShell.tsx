@@ -165,7 +165,11 @@ export function AppShell({
               {user ? (
                 <>
                   <Link
-                    href="/posts/new"
+                    href={
+                      activeCategory
+                        ? `/posts/new?category=${activeCategory}`
+                        : "/posts/new"
+                    }
                     className="rounded-lg bg-[#3B5BDB] px-3.5 py-1.5 text-sm font-medium text-white transition-colors hover:bg-[#314DC0]"
                   >
                     + 发帖

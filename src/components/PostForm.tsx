@@ -8,6 +8,7 @@ import { FORUM_CATEGORIES, type PostCategory } from "@/types/forum";
 interface PostFormProps {
   mode: "create" | "edit";
   postId?: string;
+  defaultCategory?: PostCategory;
   initialData?: {
     title: string;
     content: string;
@@ -16,14 +17,19 @@ interface PostFormProps {
   };
 }
 
-export function PostForm({ mode, postId, initialData }: PostFormProps) {
+export function PostForm({
+  mode,
+  postId,
+  defaultCategory = "photos",
+  initialData,
+}: PostFormProps) {
   const router = useRouter();
   const isEdit = mode === "edit";
 
   const [title, setTitle] = useState(initialData?.title ?? "");
   const [content, setContent] = useState(initialData?.content ?? "");
   const [category, setCategory] = useState<PostCategory>(
-    initialData?.category ?? "photos"
+    initialData?.category ?? defaultCategory
   );
   const [imageUrls, setImageUrls] = useState<string[]>(
     initialData?.imageUrls ?? []
@@ -120,6 +126,7 @@ export function PostForm({ mode, postId, initialData }: PostFormProps) {
   return (
     <form
       onSubmit={handleSubmit}
+      autoComplete="off"
       className="mx-auto max-w-3xl space-y-5 rounded-xl border border-[#E5E9F0] bg-white p-6"
     >
       <div className="flex items-center justify-between border-b border-[#E5E9F0] pb-4">
