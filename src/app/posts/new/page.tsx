@@ -4,8 +4,6 @@ import { PostForm } from "@/components/PostForm";
 import { getCurrentUser } from "@/lib/auth";
 import { isValidCategory, type PostCategory } from "@/types/forum";
 
-export const dynamic = "force-dynamic";
-
 interface NewPostPageProps {
   searchParams: Promise<{ category?: string }>;
 }

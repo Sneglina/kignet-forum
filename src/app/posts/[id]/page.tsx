@@ -7,8 +7,6 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { CATEGORY_MAP, isValidCategory } from "@/types/forum";
 
-export const dynamic = "force-dynamic";
-
 interface PostDetailPageProps {
   params: Promise<{ id: string }>;
 }
