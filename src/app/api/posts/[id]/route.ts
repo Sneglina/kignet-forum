@@ -23,7 +23,7 @@ export async function GET(_request: Request, context: RouteContext) {
       where: { id },
       include: {
         author: {
-          select: { id: true, username: true, role: true },
+          select: { id: true, username: true, role: true, avatarUrl: true },
         },
         images: {
           orderBy: { order: "asc" },
@@ -37,6 +37,12 @@ export async function GET(_request: Request, context: RouteContext) {
 
     if (!post) {
       return NextResponse.json({ error: "帖子不存在或已被删除" }, { status: 404 });
+    }
+    if (post.status === "DRAFT") {
+      const user = await getCurrentUser();
+      if (!user || (user.id !== post.authorId && user.role !== "ADMIN")) {
+        return NextResponse.json({ error: "无权查看此草稿" }, { status: 403 });
+      }
     }
 
     return NextResponse.json({ post });
@@ -56,7 +62,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     const { id } = await context.params;
     const existing = await prisma.post.findUnique({
       where: { id },
-      select: { id: true, authorId: true },
+      select: { id: true, authorId: true, status: true },
     });
 
     if (!existing) {
@@ -74,6 +80,10 @@ export async function PATCH(request: Request, context: RouteContext) {
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const content = typeof body.content === "string" ? body.content.trim() : "";
     const category = typeof body.category === "string" ? body.category.trim() : "";
+    const status =
+      body.status === "DRAFT" || body.status === "PUBLISHED"
+        ? body.status
+        : existing.status;
     const imageUrls = sanitizeImageUrls(body.imageUrls);
 
     if (title.length < 2 || title.length > 80) {
@@ -82,7 +92,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         { status: 400 }
       );
     }
-    if (content.length < 1 && imageUrls.length === 0) {
+    if (status === "PUBLISHED" && content.length < 1 && imageUrls.length === 0) {
       return NextResponse.json(
         { error: "正文和图片至少需要填写一项" },
         { status: 400 }
@@ -106,6 +116,7 @@ export async function PATCH(request: Request, context: RouteContext) {
           title,
           content,
           category,
+          status,
           images: {
             create: imageUrls.map((url, index) => ({
               url,
@@ -115,7 +126,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         },
         include: {
           author: {
-            select: { id: true, username: true, role: true },
+            select: { id: true, username: true, role: true, avatarUrl: true },
           },
           images: {
             orderBy: { order: "asc" },

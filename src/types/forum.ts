@@ -1,4 +1,6 @@
 export type PostCategory = "photos" | "chat" | "qa" | "events";
+export type PostStatus = "PUBLISHED" | "DRAFT";
+export type CoverThemeId = "mist" | "indigo" | "slate" | "dawn";
 
 export interface CategoryMeta {
   id: PostCategory;
@@ -37,4 +39,43 @@ export const CATEGORY_MAP: Record<PostCategory, CategoryMeta> =
 
 export function isValidCategory(value: string): value is PostCategory {
   return value in CATEGORY_MAP;
+}
+
+export interface CoverThemeMeta {
+  id: CoverThemeId;
+  label: string;
+  className: string;
+}
+
+export const PROFILE_COVER_THEMES: CoverThemeMeta[] = [
+  {
+    id: "mist",
+    label: "冷雾蓝灰",
+    className: "bg-gradient-to-r from-[#E2E8F0] via-[#EEF2F6] to-[#DBEAFE]",
+  },
+  {
+    id: "indigo",
+    label: "靛青夜空",
+    className: "bg-gradient-to-r from-[#3B5BDB] via-[#4C6EF5] to-[#748FFC]",
+  },
+  {
+    id: "slate",
+    label: "极简石板",
+    className: "bg-gradient-to-r from-[#334155] via-[#475569] to-[#64748B]",
+  },
+  {
+    id: "dawn",
+    label: "晨光冰青",
+    className: "bg-gradient-to-r from-[#CFFAFE] via-[#E0F2FE] to-[#EEF2FF]",
+  },
+];
+
+export const COVER_THEME_MAP: Record<CoverThemeId, CoverThemeMeta> =
+  Object.fromEntries(PROFILE_COVER_THEMES.map((t) => [t.id, t])) as Record<
+    CoverThemeId,
+    CoverThemeMeta
+  >;
+
+export function isValidCoverTheme(value: string): value is CoverThemeId {
+  return value in COVER_THEME_MAP;
 }

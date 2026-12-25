@@ -2,6 +2,7 @@ import Link from "next/link";
 import { FORUM_CATEGORIES } from "@/types/forum";
 import type { SafeUser } from "@/lib/auth";
 import { LogoutButton } from "@/components/LogoutButton";
+import { UserAvatar } from "@/components/UserAvatar";
 
 interface AppShellProps {
   user: SafeUser | null;
@@ -75,6 +76,48 @@ export function AppShell({
               </ul>
             </div>
 
+            {user && (
+              <div>
+                <p className="mb-2 px-2.5 text-[11px] font-medium tracking-wider text-[#71717A]">
+                  我的空间
+                </p>
+                <ul className="space-y-1">
+                  <li>
+                    <Link
+                      href={`/users/${user.id}`}
+                      className={`block rounded-lg px-2.5 py-2 text-sm transition-colors ${
+                        activePath === `/users/${user.id}`
+                          ? "bg-[#EEF2FF] font-medium text-[#3B5BDB]"
+                          : "text-[#52525B] hover:bg-[#F5F7FA] hover:text-[#18181B]"
+                      }`}
+                    >
+                      个人主页
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href={`/users/${user.id}?tab=drafts`}
+                      className="block rounded-lg px-2.5 py-2 text-sm text-[#52525B] transition-colors hover:bg-[#F5F7FA] hover:text-[#18181B]"
+                    >
+                      我的草稿箱
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/settings"
+                      className={`block rounded-lg px-2.5 py-2 text-sm transition-colors ${
+                        activePath === "/settings"
+                          ? "bg-[#EEF2FF] font-medium text-[#3B5BDB]"
+                          : "text-[#52525B] hover:bg-[#F5F7FA] hover:text-[#18181B]"
+                      }`}
+                    >
+                      账号设置
+                    </Link>
+                  </li>
+                </ul>
+              </div>
+            )}
+
             <div>
               <p className="mb-2 px-2.5 text-[11px] font-medium tracking-wider text-[#71717A]">
                 扩展与工具
@@ -103,19 +146,24 @@ export function AppShell({
           <div className="border-t border-[#E5E9F0] p-3">
             {user ? (
               <div className="flex items-center justify-between gap-2 rounded-lg bg-[#F5F7FA] px-2.5 py-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#3B5BDB]/10 text-xs font-semibold text-[#3B5BDB]">
-                    {user.username.slice(0, 1).toUpperCase()}
-                  </span>
+                <Link
+                  href={`/users/${user.id}`}
+                  className="flex min-w-0 items-center gap-2.5"
+                >
+                  <UserAvatar
+                    username={user.username}
+                    avatarUrl={user.avatarUrl}
+                    size="md"
+                  />
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-[#18181B]">
+                    <p className="truncate text-xs font-semibold text-[#18181B] hover:text-[#3B5BDB]">
                       {user.username}
                     </p>
                     <p className="truncate text-[11px] text-[#71717A]">
                       {user.role === "ADMIN" ? "管理员" : "社区成员"}
                     </p>
                   </div>
-                </div>
+                </Link>
                 <LogoutButton />
               </div>
             ) : (
@@ -142,10 +190,7 @@ export function AppShell({
           {/* 顶部栏 */}
           <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-[#E5E9F0] bg-white/95 px-4 backdrop-blur sm:px-6">
             <div className="flex items-center gap-3">
-              <Link
-                href="/"
-                className="flex items-center gap-2 lg:hidden"
-              >
+              <Link href="/" className="flex items-center gap-2 lg:hidden">
                 <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[#3B5BDB] text-xs font-bold text-white">
                   K
                 </span>
@@ -175,9 +220,12 @@ export function AppShell({
                     + 发帖
                   </Link>
                   <div className="flex items-center gap-2 lg:hidden">
-                    <span className="text-xs font-medium text-[#52525B]">
+                    <Link
+                      href={`/users/${user.id}`}
+                      className="text-xs font-medium text-[#52525B]"
+                    >
                       {user.username}
-                    </span>
+                    </Link>
                     <LogoutButton />
                   </div>
                 </>

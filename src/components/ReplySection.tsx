@@ -3,15 +3,19 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
+import { UserAvatar } from "@/components/UserAvatar";
 
 export interface ReplyItem {
   id: string;
   content: string;
+  floorNumber: number;
+  isDeleted: boolean;
   createdAt: string;
   author: {
     id: string;
     username: string;
     role: string;
+    avatarUrl?: string | null;
   };
 }
 
@@ -44,6 +48,8 @@ export function ReplySection({
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+
+  const activeCount = replies.filter((r) => !r.isDeleted).length;
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -78,7 +84,9 @@ export function ReplySection({
   }
 
   async function handleDelete(replyId: string) {
-    const confirmed = window.confirm("确定要删除这条回复吗？");
+    const confirmed = window.confirm(
+      "确定要删除这条回复吗？原楼层号将被保留并显示为已删除。"
+    );
     if (!confirmed) return;
 
     setDeletingId(replyId);
@@ -93,7 +101,14 @@ export function ReplySection({
         return;
       }
 
-      setReplies((prev) => prev.filter((item) => item.id !== replyId));
+      // 原地标记软删除，不改变其他楼层的 floorNumber
+      setReplies((prev) =>
+        prev.map((item) =>
+          item.id === replyId
+            ? { ...item, isDeleted: true, content: "" }
+            : item
+        )
+      );
       router.refresh();
     } finally {
       setDeletingId(null);
@@ -104,9 +119,11 @@ export function ReplySection({
     <section className="rounded-xl border border-[#E5E9F0] bg-white p-6">
       <div className="flex items-center justify-between border-b border-[#E5E9F0] pb-3">
         <h2 className="text-sm font-semibold text-[#18181B]">
-          全部回复（{replies.length}）
+          全部回复（{activeCount}）
         </h2>
-        <span className="text-[11px] text-[#71717A]">按楼层顺序排列</span>
+        <span className="text-[11px] text-[#71717A]">
+          永久楼层号（删除不重排）
+        </span>
       </div>
 
       {/* 回复列表 */}
@@ -116,23 +133,43 @@ export function ReplySection({
         </div>
       ) : (
         <ul className="divide-y divide-[#F1F5F9]">
-          {replies.map((reply, index) => {
+          {replies.map((reply) => {
+            if (reply.isDeleted) {
+              return (
+                <li
+                  key={reply.id}
+                  className="flex items-center justify-between py-3.5 text-xs text-[#94A3B8]"
+                >
+                  <span>该楼层已删除</span>
+                  <span>#{reply.floorNumber}</span>
+                </li>
+              );
+            }
+
             const canDelete =
               currentUserId !== null &&
               (currentUserId === reply.author.id ||
                 currentUserRole === "ADMIN");
+
             return (
               <li key={reply.id} className="py-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#3B5BDB]/10 text-xs font-semibold text-[#3B5BDB]">
-                      {reply.author.username.slice(0, 1).toUpperCase()}
-                    </span>
+                    <Link href={`/users/${reply.author.id}`}>
+                      <UserAvatar
+                        username={reply.author.username}
+                        avatarUrl={reply.author.avatarUrl}
+                        size="sm"
+                      />
+                    </Link>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-[#18181B]">
+                        <Link
+                          href={`/users/${reply.author.id}`}
+                          className="text-xs font-semibold text-[#18181B] hover:text-[#3B5BDB]"
+                        >
                           {reply.author.username}
-                        </span>
+                        </Link>
                         {reply.author.role === "ADMIN" && (
                           <span className="rounded bg-[#EEF2FF] px-1.5 py-0.5 text-[10px] font-medium text-[#3B5BDB]">
                             管理员
@@ -140,7 +177,7 @@ export function ReplySection({
                         )}
                       </div>
                       <p className="text-[11px] text-[#71717A]">
-                        #{index + 1} · {formatReplyTime(reply.createdAt)}
+                        #{reply.floorNumber} · {formatReplyTime(reply.createdAt)}
                       </p>
                     </div>
                   </div>

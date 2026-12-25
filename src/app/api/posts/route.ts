@@ -19,9 +19,12 @@ export async function GET(request: Request) {
     const query = (searchParams.get("q") ?? "").trim();
 
     const where: {
+      status: string;
       category?: string;
       OR?: Array<{ title?: { contains: string }; content?: { contains: string } }>;
-    } = {};
+    } = {
+      status: "PUBLISHED",
+    };
 
     if (categoryParam && isValidCategory(categoryParam)) {
       where.category = categoryParam;
@@ -38,7 +41,7 @@ export async function GET(request: Request) {
       orderBy: { createdAt: "desc" },
       include: {
         author: {
-          select: { id: true, username: true, role: true },
+          select: { id: true, username: true, role: true, avatarUrl: true },
         },
         images: {
           orderBy: { order: "asc" },
@@ -72,6 +75,7 @@ export async function POST(request: Request) {
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const content = typeof body.content === "string" ? body.content.trim() : "";
     const category = typeof body.category === "string" ? body.category.trim() : "photos";
+    const status = body.status === "DRAFT" ? "DRAFT" : "PUBLISHED";
     const imageUrls = sanitizeImageUrls(body.imageUrls);
 
     if (title.length < 2 || title.length > 80) {
@@ -80,7 +84,7 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    if (content.length < 1 && imageUrls.length === 0) {
+    if (status === "PUBLISHED" && content.length < 1 && imageUrls.length === 0) {
       return NextResponse.json(
         { error: "正文和图片至少需要填写一项" },
         { status: 400 }
@@ -101,6 +105,7 @@ export async function POST(request: Request) {
         title,
         content,
         category,
+        status,
         authorId: user.id,
         images: {
           create: imageUrls.map((url, index) => ({
@@ -111,7 +116,7 @@ export async function POST(request: Request) {
       },
       include: {
         author: {
-          select: { id: true, username: true, role: true },
+          select: { id: true, username: true, role: true, avatarUrl: true },
         },
         images: {
           orderBy: { order: "asc" },
@@ -126,6 +131,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ post }, { status: 201 });
   } catch (error) {
     console.error("创建帖子失败:", error);
-    return NextResponse.json({ error: "发帖失败，请稍后重试" }, { status: 500 });
+    return NextResponse.json({ error: "保存失败，请稍后重试" }, { status: 500 });
   }
 }

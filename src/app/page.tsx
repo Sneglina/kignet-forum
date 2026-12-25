@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
+import { UserAvatar } from "@/components/UserAvatar";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import {
@@ -31,9 +32,12 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   const query = (params.q ?? "").trim();
 
   const where: {
+    status: string;
     category?: string;
     OR?: Array<{ title?: { contains: string }; content?: { contains: string } }>;
-  } = {};
+  } = {
+    status: "PUBLISHED",
+  };
 
   if (activeCategory) {
     where.category = activeCategory;
@@ -50,15 +54,19 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     orderBy: { createdAt: "desc" },
     include: {
       author: {
-        select: { id: true, username: true },
+        select: { id: true, username: true, avatarUrl: true },
       },
       images: {
         orderBy: { order: "asc" },
         take: 1,
         select: { url: true },
       },
+      replies: {
+        where: { isDeleted: false },
+        select: { id: true },
+      },
       _count: {
-        select: { replies: true, images: true },
+        select: { images: true },
       },
     },
   });
@@ -217,14 +225,16 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
                       <div className="mt-auto flex items-center justify-between border-t border-[#F1F5F9] pt-3 text-[11px] text-[#71717A]">
                         <span className="flex items-center gap-1.5">
-                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#3B5BDB]/10 text-[10px] font-semibold text-[#3B5BDB]">
-                            {post.author.username.slice(0, 1).toUpperCase()}
-                          </span>
+                          <UserAvatar
+                            username={post.author.username}
+                            avatarUrl={post.author.avatarUrl}
+                            size="xs"
+                          />
                           <span className="font-medium text-[#52525B]">
                             {post.author.username}
                           </span>
                         </span>
-                        <span>{post._count.replies} 回复</span>
+                        <span>{post.replies.length} 回复</span>
                       </div>
                     </div>
                   </Link>

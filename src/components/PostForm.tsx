@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChangeEvent, FormEvent, useState } from "react";
-import { FORUM_CATEGORIES, type PostCategory } from "@/types/forum";
+import {
+  FORUM_CATEGORIES,
+  type PostCategory,
+  type PostStatus,
+} from "@/types/forum";
 
 interface PostFormProps {
   mode: "create" | "edit";
@@ -13,6 +17,7 @@ interface PostFormProps {
     title: string;
     content: string;
     category: PostCategory;
+    status: PostStatus;
     imageUrls: string[];
   };
 }
@@ -84,8 +89,7 @@ export function PostForm({
     setImageUrls((prev) => prev.filter((_, i) => i !== index));
   }
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault();
+  async function submitWithStatus(targetStatus: PostStatus) {
     setError("");
     setSubmitting(true);
 
@@ -100,12 +104,13 @@ export function PostForm({
           title,
           content,
           category,
+          status: targetStatus,
           imageUrls,
         }),
       });
 
       const data = (await res.json().catch(() => ({}))) as {
-        post?: { id: string };
+        post?: { id: string; author?: { id: string } };
         error?: string;
       };
 
@@ -114,13 +119,22 @@ export function PostForm({
         return;
       }
 
-      router.push(`/posts/${data.post.id}`);
+      if (targetStatus === "DRAFT" && data.post.author?.id) {
+        router.push(`/users/${data.post.author.id}?tab=drafts`);
+      } else {
+        router.push(`/posts/${data.post.id}`);
+      }
       router.refresh();
     } catch {
       setError("网络请求失败，请稍后重试");
     } finally {
       setSubmitting(false);
     }
+  }
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    void submitWithStatus("PUBLISHED");
   }
 
   return (
@@ -131,11 +145,18 @@ export function PostForm({
     >
       <div className="flex items-center justify-between border-b border-[#E5E9F0] pb-4">
         <div>
-          <h1 className="text-lg font-semibold text-[#18181B]">
-            {isEdit ? "编辑帖子" : "发布新帖子"}
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-lg font-semibold text-[#18181B]">
+              {isEdit ? "编辑帖子" : "发布新帖子"}
+            </h1>
+            {isEdit && initialData?.status === "DRAFT" && (
+              <span className="rounded bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 border border-amber-200">
+                草稿
+              </span>
+            )}
+          </div>
           <p className="mt-0.5 text-xs text-[#71717A]">
-            支持发布美照返图（最多 9 张）或普通文字讨论
+            支持发布美照返图（最多 9 张）、普通讨论或先保存为草稿
           </p>
         </div>
         <Link
@@ -278,13 +299,23 @@ export function PostForm({
         </div>
       )}
 
-      <div className="flex items-center justify-end gap-3 border-t border-[#E5E9F0] pt-4">
+      <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#E5E9F0] pt-4">
         <Link
           href={isEdit && postId ? `/posts/${postId}` : "/"}
           className="rounded-lg border border-[#E5E9F0] bg-white px-4 py-2 text-sm font-medium text-[#52525B] transition-colors hover:bg-[#F5F7FA]"
         >
           取消
         </Link>
+        {(!isEdit || initialData?.status === "DRAFT") && (
+          <button
+            type="button"
+            onClick={() => void submitWithStatus("DRAFT")}
+            disabled={submitting || uploading || title.trim().length < 2}
+            className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-2 text-sm font-medium text-[#334155] transition-colors hover:bg-[#F1F5F9] disabled:opacity-60"
+          >
+            存为草稿
+          </button>
+        )}
         <button
           type="submit"
           disabled={submitting || uploading}
@@ -294,7 +325,7 @@ export function PostForm({
             ? isEdit
               ? "保存中..."
               : "发布中..."
-            : isEdit
+            : isEdit && initialData?.status === "PUBLISHED"
             ? "保存修改"
             : "发布帖子"}
         </button>

@@ -14,6 +14,8 @@ model User {
   passwordHash String
   role         String   @default("USER") // USER | ADMIN
   bio          String?
+  avatarUrl    String?
+  coverTheme   String   @default("mist") // mist | indigo | slate | dawn
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -26,6 +28,7 @@ model Post {
   title     String
   content   String
   category  String   @default("photos") // photos | chat | qa | events
+  status    String   @default("PUBLISHED") // PUBLISHED | DRAFT
   authorId  String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -46,12 +49,14 @@ model PostImage {
 }
 
 model Reply {
-  id        String   @id @default(cuid())
-  content   String
-  postId    String
-  authorId  String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id          String   @id @default(cuid())
+  content     String
+  floorNumber Int      @default(1)
+  isDeleted   Boolean  @default(false)
+  postId      String
+  authorId    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
   author User @relation(fields: [authorId], references: [id], onDelete: Cascade)

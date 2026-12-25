@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { PostActions } from "@/components/PostActions";
 import { PostImageGallery } from "@/components/PostImageGallery";
 import { ReplySection } from "@/components/ReplySection";
+import { UserAvatar } from "@/components/UserAvatar";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { CATEGORY_MAP, isValidCategory } from "@/types/forum";
@@ -30,22 +31,19 @@ export default async function PostDetailPage({ params }: PostDetailPageProps) {
     where: { id },
     include: {
       author: {
-        select: { id: true, username: true, role: true },
+        select: { id: true, username: true, role: true, avatarUrl: true },
       },
       images: {
         orderBy: { order: "asc" },
         select: { id: true, url: true, order: true },
       },
       replies: {
-        orderBy: { createdAt: "asc" },
+        orderBy: { floorNumber: "asc" },
         include: {
           author: {
-            select: { id: true, username: true, role: true },
+            select: { id: true, username: true, role: true, avatarUrl: true },
           },
         },
-      },
-      _count: {
-        select: { replies: true },
       },
     },
   });
@@ -54,11 +52,17 @@ export default async function PostDetailPage({ params }: PostDetailPageProps) {
     notFound();
   }
 
+  const canManage =
+    user !== null && (user.id === post.authorId || user.role === "ADMIN");
+
+  if (post.status === "DRAFT" && !canManage) {
+    redirect("/");
+  }
+
   const categoryMeta = isValidCategory(post.category)
     ? CATEGORY_MAP[post.category]
     : null;
-  const canManage =
-    user !== null && (user.id === post.authorId || user.role === "ADMIN");
+  const activeReplyCount = post.replies.filter((r) => !r.isDeleted).length;
 
   return (
     <AppShell
@@ -83,18 +87,33 @@ export default async function PostDetailPage({ params }: PostDetailPageProps) {
               <span>/</span>
             </>
           )}
-          <span className="truncate text-[#52525B]">帖子详情</span>
+          <span className="truncate text-[#52525B]">
+            {post.status === "DRAFT" ? "草稿预览" : "帖子详情"}
+          </span>
         </div>
+
+        {post.status === "DRAFT" && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
+            这是一篇草稿，目前仅你自己可见。点击右上角「编辑」可继续修改并正式发布。
+          </div>
+        )}
 
         <article className="rounded-xl border border-[#E5E9F0] bg-white p-6">
           <header className="border-b border-[#E5E9F0] pb-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                {categoryMeta && (
-                  <span className="inline-block rounded-md bg-[#EEF2FF] px-2 py-0.5 text-[11px] font-medium text-[#3B5BDB]">
-                    {categoryMeta.label}
-                  </span>
-                )}
+                <div className="flex items-center gap-2">
+                  {categoryMeta && (
+                    <span className="inline-block rounded-md bg-[#EEF2FF] px-2 py-0.5 text-[11px] font-medium text-[#3B5BDB]">
+                      {categoryMeta.label}
+                    </span>
+                  )}
+                  {post.status === "DRAFT" && (
+                    <span className="inline-block rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+                      草稿
+                    </span>
+                  )}
+                </div>
                 <h1 className="mt-2 text-xl font-semibold leading-snug text-[#18181B]">
                   {post.title}
                 </h1>
@@ -103,15 +122,20 @@ export default async function PostDetailPage({ params }: PostDetailPageProps) {
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-[#71717A]">
-              <span className="flex items-center gap-1.5 font-medium text-[#18181B]">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#3B5BDB]/10 text-[11px] font-semibold text-[#3B5BDB]">
-                  {post.author.username.slice(0, 1).toUpperCase()}
-                </span>
+              <Link
+                href={`/users/${post.author.id}`}
+                className="flex items-center gap-1.5 font-medium text-[#18181B] hover:text-[#3B5BDB]"
+              >
+                <UserAvatar
+                  username={post.author.username}
+                  avatarUrl={post.author.avatarUrl}
+                  size="xs"
+                />
                 {post.author.username}
-              </span>
+              </Link>
               <span>发布于 {formatDate(post.createdAt)}</span>
               <span>{post.images.length} 张图片</span>
-              <span>{post._count.replies} 条回复</span>
+              <span>{activeReplyCount} 条回复</span>
             </div>
           </header>
 
@@ -130,18 +154,22 @@ export default async function PostDetailPage({ params }: PostDetailPageProps) {
           )}
         </article>
 
-        {/* 盖楼回复区 */}
-        <ReplySection
-          postId={post.id}
-          initialReplies={post.replies.map((reply) => ({
-            id: reply.id,
-            content: reply.content,
-            createdAt: reply.createdAt.toISOString(),
-            author: reply.author,
-          }))}
-          currentUserId={user?.id ?? null}
-          currentUserRole={user?.role ?? null}
-        />
+        {/* 盖楼回复区（仅已发布帖子开放） */}
+        {post.status === "PUBLISHED" && (
+          <ReplySection
+            postId={post.id}
+            initialReplies={post.replies.map((reply) => ({
+              id: reply.id,
+              content: reply.content,
+              floorNumber: reply.floorNumber,
+              isDeleted: reply.isDeleted,
+              createdAt: reply.createdAt.toISOString(),
+              author: reply.author,
+            }))}
+            currentUserId={user?.id ?? null}
+            currentUserRole={user?.role ?? null}
+          />
+        )}
       </div>
     </AppShell>
   );

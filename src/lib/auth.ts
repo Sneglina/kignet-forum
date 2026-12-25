@@ -99,6 +99,8 @@ export interface SafeUser {
   email: string;
   role: string;
   bio: string | null;
+  avatarUrl: string | null;
+  coverTheme: string;
   createdAt: Date;
 }
 
@@ -122,6 +124,8 @@ export async function getCurrentUser(): Promise<SafeUser | null> {
         email: true,
         role: true,
         bio: true,
+        avatarUrl: true,
+        coverTheme: true,
         createdAt: true,
       },
     });
