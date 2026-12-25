@@ -1,6 +1,7 @@
 export type PostCategory = "photos" | "chat" | "qa" | "events";
 export type PostStatus = "PUBLISHED" | "DRAFT";
 export type CoverThemeId = "mist" | "indigo" | "slate" | "dawn";
+export type KigIdentityId = "kiger" | "photographer" | "handler" | "newbie";
 
 export interface CategoryMeta {
   id: PostCategory;
@@ -78,4 +79,35 @@ export const COVER_THEME_MAP: Record<CoverThemeId, CoverThemeMeta> =
 
 export function isValidCoverTheme(value: string): value is CoverThemeId {
   return value in COVER_THEME_MAP;
+}
+
+export interface KigIdentityMeta {
+  id: KigIdentityId;
+  label: string;
+}
+
+export const KIG_IDENTITIES: KigIdentityMeta[] = [
+  { id: "kiger", label: "Kiger" },
+  { id: "photographer", label: "摄影" },
+  { id: "handler", label: "后勤 / 毛娘" },
+  { id: "newbie", label: "观望萌新" },
+];
+
+export const IDENTITY_MAP: Record<KigIdentityId, KigIdentityMeta> =
+  Object.fromEntries(KIG_IDENTITIES.map((i) => [i.id, i])) as Record<
+    KigIdentityId,
+    KigIdentityMeta
+  >;
+
+export function isValidIdentity(value: string): value is KigIdentityId {
+  return value in IDENTITY_MAP;
+}
+
+export function parseCharacterTags(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  return raw
+    .split(/[,，、\s]+/)
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0)
+    .slice(0, 5);
 }

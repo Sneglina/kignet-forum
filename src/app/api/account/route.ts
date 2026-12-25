@@ -24,6 +24,19 @@ export async function DELETE(request: Request) {
       );
     }
 
+    // 防止全站唯一管理员注销导致系统无管理员
+    if (user.role === "ADMIN") {
+      const adminCount = await prisma.user.count({
+        where: { role: "ADMIN" },
+      });
+      if (adminCount <= 1) {
+        return NextResponse.json(
+          { error: "当前账号是全站唯一管理员，请先指定其他管理员后再注销" },
+          { status: 400 }
+        );
+      }
+    }
+
     const dbUser = await prisma.user.findUnique({
       where: { id: user.id },
       select: { passwordHash: true },

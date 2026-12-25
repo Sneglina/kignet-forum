@@ -16,9 +16,15 @@ export default async function SettingsPage() {
           id: user.id,
           username: user.username,
           email: user.email,
+          role: user.role,
           bio: user.bio,
           avatarUrl: user.avatarUrl,
           coverTheme: user.coverTheme,
+          coverImageUrl: user.coverImageUrl,
+          identityTag: user.identityTag,
+          characterTags: user.characterTags,
+          city: user.city,
+          hideReplies: user.hideReplies,
         }}
       />
     </AppShell>

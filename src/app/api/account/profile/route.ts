@@ -1,7 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { isValidCoverTheme } from "@/types/forum";
+import {
+  isValidCoverTheme,
+  isValidIdentity,
+  parseCharacterTags,
+} from "@/types/forum";
+
+function isSafeUploadUrl(url: string): boolean {
+  return /^\/uploads\/[a-zA-Z0-9._-]+$/.test(url);
+}
 
 export async function PATCH(request: Request) {
   const user = await getCurrentUser();
@@ -18,7 +26,17 @@ export async function PATCH(request: Request) {
     const username = typeof body.username === "string" ? body.username.trim() : "";
     const bio = typeof body.bio === "string" ? body.bio.trim() : "";
     const rawAvatar = typeof body.avatarUrl === "string" ? body.avatarUrl.trim() : "";
-    const coverTheme = typeof body.coverTheme === "string" ? body.coverTheme.trim() : user.coverTheme;
+    const rawCoverImg =
+      typeof body.coverImageUrl === "string" ? body.coverImageUrl.trim() : "";
+    const coverTheme =
+      typeof body.coverTheme === "string" ? body.coverTheme.trim() : user.coverTheme;
+    const rawIdentity =
+      typeof body.identityTag === "string" ? body.identityTag.trim() : "";
+    const rawCharacters =
+      typeof body.characterTags === "string" ? body.characterTags.trim() : "";
+    const city = typeof body.city === "string" ? body.city.trim() : "";
+    const hideReplies =
+      typeof body.hideReplies === "boolean" ? body.hideReplies : user.hideReplies;
 
     if (username.length < 2 || username.length > 20) {
       return NextResponse.json(
@@ -32,14 +50,37 @@ export async function PATCH(request: Request) {
         { status: 400 }
       );
     }
-    if (rawAvatar && !/^\/uploads\/[a-zA-Z0-9._-]+$/.test(rawAvatar)) {
+    if (city.length > 30) {
+      return NextResponse.json(
+        { error: "常驻城市不能超过 30 个字符" },
+        { status: 400 }
+      );
+    }
+    if (rawAvatar && !isSafeUploadUrl(rawAvatar)) {
       return NextResponse.json(
         { error: "头像地址不合法，请重新上传" },
         { status: 400 }
       );
     }
+    if (rawCoverImg && !isSafeUploadUrl(rawCoverImg)) {
+      return NextResponse.json(
+        { error: "封面图片地址不合法，请重新上传" },
+        { status: 400 }
+      );
+    }
     if (!isValidCoverTheme(coverTheme)) {
       return NextResponse.json({ error: "所选封面主题不存在" }, { status: 400 });
+    }
+    if (rawIdentity && !isValidIdentity(rawIdentity)) {
+      return NextResponse.json({ error: "所选身份定位不合法" }, { status: 400 });
+    }
+
+    const parsedCharacters = parseCharacterTags(rawCharacters);
+    if (parsedCharacters.some((tag) => tag.length > 20)) {
+      return NextResponse.json(
+        { error: "单个角色/娃设标签不能超过 20 个字符" },
+        { status: 400 }
+      );
     }
 
     if (username !== user.username) {
@@ -59,6 +100,11 @@ export async function PATCH(request: Request) {
         bio: bio || null,
         avatarUrl: rawAvatar || null,
         coverTheme,
+        coverImageUrl: rawCoverImg || null,
+        identityTag: rawIdentity || null,
+        characterTags: parsedCharacters.length > 0 ? parsedCharacters.join(",") : null,
+        city: city || null,
+        hideReplies,
       },
       select: {
         id: true,
@@ -68,6 +114,11 @@ export async function PATCH(request: Request) {
         bio: true,
         avatarUrl: true,
         coverTheme: true,
+        coverImageUrl: true,
+        identityTag: true,
+        characterTags: true,
+        city: true,
+        hideReplies: true,
         createdAt: true,
       },
     });

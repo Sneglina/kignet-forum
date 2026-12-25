@@ -8,19 +8,25 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  username     String   @unique
-  email        String   @unique
-  passwordHash String
-  role         String   @default("USER") // USER | ADMIN
-  bio          String?
-  avatarUrl    String?
-  coverTheme   String   @default("mist") // mist | indigo | slate | dawn
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id            String   @id @default(cuid())
+  username      String   @unique
+  email         String   @unique
+  passwordHash  String
+  role          String   @default("USER") // USER | ADMIN
+  bio           String?
+  avatarUrl     String?
+  coverTheme    String   @default("mist") // mist | indigo | slate | dawn
+  coverImageUrl String?
+  identityTag   String?  // kiger | photographer | handler | newbie
+  characterTags String?  // 逗号分隔的常出角色/娃设标签
+  city          String?
+  hideReplies   Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
-  posts   Post[]
-  replies Reply[]
+  posts     Post[]
+  replies   Reply[]
+  bookmarks Bookmark[]
 }
 
 model Post {
@@ -33,9 +39,10 @@ model Post {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  author  User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  images  PostImage[]
-  replies Reply[]
+  author    User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  images    PostImage[]
+  replies   Reply[]
+  bookmarks Bookmark[]
 }
 
 model PostImage {
@@ -60,6 +67,18 @@ model Reply {
 
   post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
   author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
 }
 
 model PluginConfig {

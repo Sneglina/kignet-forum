@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { BookmarkButton } from "@/components/BookmarkButton";
 import { PostActions } from "@/components/PostActions";
 import { PostImageGallery } from "@/components/PostImageGallery";
 import { ReplySection } from "@/components/ReplySection";
@@ -45,6 +46,9 @@ export default async function PostDetailPage({ params }: PostDetailPageProps) {
           },
         },
       },
+      _count: {
+        select: { bookmarks: true },
+      },
     },
   });
 
@@ -58,6 +62,16 @@ export default async function PostDetailPage({ params }: PostDetailPageProps) {
   if (post.status === "DRAFT" && !canManage) {
     redirect("/");
   }
+
+  const userBookmark =
+    user && post.status === "PUBLISHED"
+      ? await prisma.bookmark.findUnique({
+          where: {
+            userId_postId: { userId: user.id, postId: post.id },
+          },
+          select: { id: true },
+        })
+      : null;
 
   const categoryMeta = isValidCategory(post.category)
     ? CATEGORY_MAP[post.category]
@@ -118,7 +132,18 @@ export default async function PostDetailPage({ params }: PostDetailPageProps) {
                   {post.title}
                 </h1>
               </div>
-              {canManage && <PostActions postId={post.id} />}
+
+              <div className="flex flex-wrap items-center gap-2">
+                {post.status === "PUBLISHED" && (
+                  <BookmarkButton
+                    postId={post.id}
+                    initialBookmarked={Boolean(userBookmark)}
+                    initialCount={post._count.bookmarks}
+                    isLoggedIn={user !== null}
+                  />
+                )}
+                {canManage && <PostActions postId={post.id} />}
+              </div>
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-[#71717A]">

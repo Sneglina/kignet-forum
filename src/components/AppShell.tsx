@@ -96,6 +96,14 @@ export function AppShell({
                   </li>
                   <li>
                     <Link
+                      href={`/users/${user.id}?tab=bookmarks`}
+                      className="block rounded-lg px-2.5 py-2 text-sm text-[#52525B] transition-colors hover:bg-[#F5F7FA] hover:text-[#18181B]"
+                    >
+                      我的收藏
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
                       href={`/users/${user.id}?tab=drafts`}
                       className="block rounded-lg px-2.5 py-2 text-sm text-[#52525B] transition-colors hover:bg-[#F5F7FA] hover:text-[#18181B]"
                     >

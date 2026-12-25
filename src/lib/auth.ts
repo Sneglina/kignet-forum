@@ -101,6 +101,11 @@ export interface SafeUser {
   bio: string | null;
   avatarUrl: string | null;
   coverTheme: string;
+  coverImageUrl: string | null;
+  identityTag: string | null;
+  characterTags: string | null;
+  city: string | null;
+  hideReplies: boolean;
   createdAt: Date;
 }
 
@@ -126,6 +131,11 @@ export async function getCurrentUser(): Promise<SafeUser | null> {
         bio: true,
         avatarUrl: true,
         coverTheme: true,
+        coverImageUrl: true,
+        identityTag: true,
+        characterTags: true,
+        city: true,
+        hideReplies: true,
         createdAt: true,
       },
     });
