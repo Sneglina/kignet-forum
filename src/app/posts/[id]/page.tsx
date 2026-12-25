@@ -45,21 +45,10 @@ export default async function PostDetailPage({ params }: PostDetailPageProps) {
           author: {
             select: { id: true, username: true, role: true, avatarUrl: true },
           },
-          children: {
-            orderBy: { createdAt: "asc" },
-            include: {
-              author: {
-                select: { id: true, username: true, role: true, avatarUrl: true },
-              },
-              replyToUser: {
-                select: { id: true, username: true },
-              },
-            },
-          },
         },
       },
       _count: {
-        select: { bookmarks: true, replies: true },
+        select: { bookmarks: true },
       },
     },
   });
@@ -88,7 +77,7 @@ export default async function PostDetailPage({ params }: PostDetailPageProps) {
   const categoryMeta = isValidCategory(post.category)
     ? CATEGORY_MAP[post.category]
     : null;
-  const totalReplyCount = post._count.replies;
+  const totalReplyCount = post.replies.length;
 
   return (
     <AppShell
@@ -202,14 +191,6 @@ export default async function PostDetailPage({ params }: PostDetailPageProps) {
               createdAt: reply.createdAt.toISOString(),
               editedAt: reply.editedAt ? reply.editedAt.toISOString() : null,
               author: reply.author,
-              children: reply.children.map((child) => ({
-                id: child.id,
-                content: child.content,
-                createdAt: child.createdAt.toISOString(),
-                editedAt: child.editedAt ? child.editedAt.toISOString() : null,
-                author: child.author,
-                replyToUser: child.replyToUser,
-              })),
             }))}
             currentUserId={user?.id ?? null}
             currentUserRole={user?.role ?? null}
