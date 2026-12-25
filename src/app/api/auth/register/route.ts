@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { createSessionCookie, hashPassword } from "@/lib/auth";
+import { createSessionCookie, hashPassword, validateUsername } from "@/lib/auth";
 
 export async function POST(request: Request) {
   try {
@@ -13,11 +13,9 @@ export async function POST(request: Request) {
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
 
-    if (username.length < 2 || username.length > 20) {
-      return NextResponse.json(
-        { error: "昵称长度需在 2 到 20 个字符之间" },
-        { status: 400 }
-      );
+    const usernameError = validateUsername(username);
+    if (usernameError) {
+      return NextResponse.json({ error: usernameError }, { status: 400 });
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ error: "请输入有效的邮箱地址" }, { status: 400 });

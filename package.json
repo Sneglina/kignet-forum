@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "seed": "node scripts/seed.cjs",
+    "seed:clean": "node scripts/seed.cjs --clean",
+    "test:api": "node scripts/self-test.cjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 
 interface AuthFormProps {
@@ -9,10 +8,10 @@ interface AuthFormProps {
 }
 
 export function AuthForm({ mode }: AuthFormProps) {
-  const router = useRouter();
   const isRegister = mode === "register";
 
   const [username, setUsername] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -25,7 +24,9 @@ export function AuthForm({ mode }: AuthFormProps) {
 
     try {
       const endpoint = isRegister ? "/api/auth/register" : "/api/auth/login";
-      const payload = isRegister ? { username, email, password } : { email, password };
+      const payload = isRegister
+        ? { username, email, password }
+        : { identifier, password };
 
       const res = await fetch(endpoint, {
         method: "POST",
@@ -39,8 +40,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         return;
       }
 
-      router.push("/");
-      router.refresh();
+      window.location.href = "/";
     } catch {
       setError("网络请求失败，请确认本地服务正常运行");
     } finally {
@@ -68,45 +68,68 @@ export function AuthForm({ mode }: AuthFormProps) {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {isRegister && (
+          {isRegister ? (
+            <>
+              <div>
+                <label
+                  htmlFor="username"
+                  className="mb-1.5 block text-sm font-medium text-[#18181B]"
+                >
+                  用户名
+                </label>
+                <input
+                  id="username"
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={20}
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="如：Lin_Kigu"
+                  className="w-full rounded-lg border border-[#E5E9F0] bg-white px-3.5 py-2 text-sm text-[#18181B] outline-none transition-colors focus:border-[#3B5BDB] focus:ring-2 focus:ring-[#3B5BDB]/15"
+                />
+                <p className="mt-1 text-[11px] text-[#71717A]">
+                  2–20 个字符，支持中/日文、字母、数字、下划线(_)和短横线(-)
+                </p>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="email"
+                  className="mb-1.5 block text-sm font-medium text-[#18181B]"
+                >
+                  邮箱
+                </label>
+                <input
+                  id="email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@example.com"
+                  className="w-full rounded-lg border border-[#E5E9F0] bg-white px-3.5 py-2 text-sm text-[#18181B] outline-none transition-colors focus:border-[#3B5BDB] focus:ring-2 focus:ring-[#3B5BDB]/15"
+                />
+              </div>
+            </>
+          ) : (
             <div>
               <label
-                htmlFor="username"
+                htmlFor="identifier"
                 className="mb-1.5 block text-sm font-medium text-[#18181B]"
               >
-                昵称
+                用户名或邮箱
               </label>
               <input
-                id="username"
+                id="identifier"
                 type="text"
                 required
-                minLength={2}
-                maxLength={20}
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="2–20 个字符，如：Lin_Kigu"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                placeholder="输入用户名或绑定邮箱"
                 className="w-full rounded-lg border border-[#E5E9F0] bg-white px-3.5 py-2 text-sm text-[#18181B] outline-none transition-colors focus:border-[#3B5BDB] focus:ring-2 focus:ring-[#3B5BDB]/15"
               />
             </div>
           )}
-
-          <div>
-            <label
-              htmlFor="email"
-              className="mb-1.5 block text-sm font-medium text-[#18181B]"
-            >
-              邮箱
-            </label>
-            <input
-              id="email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com"
-              className="w-full rounded-lg border border-[#E5E9F0] bg-white px-3.5 py-2 text-sm text-[#18181B] outline-none transition-colors focus:border-[#3B5BDB] focus:ring-2 focus:ring-[#3B5BDB]/15"
-            />
-          </div>
 
           <div>
             <label

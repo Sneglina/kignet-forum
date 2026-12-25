@@ -3,6 +3,7 @@ import { AppShell } from "@/components/AppShell";
 import { UserAvatar } from "@/components/UserAvatar";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getAllPluginsWithState } from "@/plugins/registry";
 import {
   CATEGORY_MAP,
   FORUM_CATEGORIES,
@@ -49,23 +50,27 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     ];
   }
 
-  const posts = await prisma.post.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    include: {
-      author: {
-        select: { id: true, username: true, avatarUrl: true },
+  const [posts, plugins] = await Promise.all([
+    prisma.post.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      include: {
+        author: {
+          select: { id: true, username: true, avatarUrl: true },
+        },
+        images: {
+          orderBy: { order: "asc" },
+          take: 1,
+          select: { url: true },
+        },
+        _count: {
+          select: { images: true, replies: true },
+        },
       },
-      images: {
-        orderBy: { order: "asc" },
-        take: 1,
-        select: { url: true },
-      },
-      _count: {
-        select: { images: true, replies: true },
-      },
-    },
-  });
+    }),
+    getAllPluginsWithState(),
+  ]);
+  const enabledPlugins = plugins.filter((p) => p.enabled);
 
   return (
     <AppShell user={user} activePath="/" activeCategory={activeCategory}>
@@ -264,16 +269,37 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           </div>
 
           <div className="rounded-xl border border-[#E5E9F0] bg-white p-4">
-            <h2 className="text-sm font-semibold text-[#18181B]">插件扩展中心</h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#71717A]">
-              预留了返图水印与版权声明、社区友善度守卫、帖文元信息徽章 3 个示范插件，将在阶段 6 接入并支持一键启停。
-            </p>
-            <Link
-              href="/admin/plugins"
-              className="mt-3 inline-flex rounded-lg border border-[#E5E9F0] bg-[#F5F7FA] px-3 py-1.5 text-xs font-medium text-[#3B5BDB] transition-colors hover:bg-[#EEF2FF]"
-            >
-              前往插件管理 →
-            </Link>
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-[#18181B]">社区扩展插件</h2>
+              <span className="rounded-full bg-[#EEF2FF] px-2 py-0.5 text-[10px] font-medium text-[#3B5BDB]">
+                {enabledPlugins.length} / {plugins.length} 运行中
+              </span>
+            </div>
+            <ul className="mt-2.5 space-y-1.5">
+              {plugins.map((plugin) => (
+                <li
+                  key={plugin.id}
+                  className="flex items-center justify-between text-xs"
+                >
+                  <span className="text-[#52525B]">{plugin.name}</span>
+                  <span
+                    className={`text-[10px] font-medium ${
+                      plugin.enabled ? "text-emerald-600" : "text-[#94A3B8]"
+                    }`}
+                  >
+                    {plugin.enabled ? "已启用" : "已停用"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {user?.role === "ADMIN" && (
+              <Link
+                href="/admin/plugins"
+                className="mt-3 inline-flex rounded-lg border border-[#E5E9F0] bg-[#F5F7FA] px-3 py-1.5 text-xs font-medium text-[#3B5BDB] transition-colors hover:bg-[#EEF2FF]"
+              >
+                前往插件管理 →
+              </Link>
+            )}
           </div>
         </aside>
       </div>

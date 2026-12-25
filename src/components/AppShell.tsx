@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FORUM_CATEGORIES } from "@/types/forum";
 import type { SafeUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { LogoutButton } from "@/components/LogoutButton";
 import { UserAvatar } from "@/components/UserAvatar";
 
@@ -11,12 +12,39 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
-export function AppShell({
+export async function AppShell({
   user,
   activePath = "/",
   activeCategory,
   children,
 }: AppShellProps) {
+  let unreadCount = 0;
+  if (user) {
+    const [unreadNotifs, unreadDms] = await Promise.all([
+      prisma.notification.count({
+        where: { userId: user.id, isRead: false },
+      }),
+      prisma.directMessage.count({
+        where: { receiverId: user.id, isRead: false },
+      }),
+    ]);
+    unreadCount = unreadNotifs + unreadDms;
+  }
+
+  const unreadBadge = unreadCount > 99 ? "99+" : String(unreadCount);
+
+  const headerSectionLabel = activeCategory
+    ? FORUM_CATEGORIES.find((c) => c.id === activeCategory)?.label ?? "版块"
+    : activePath === "/messages"
+    ? "消息中心"
+    : activePath.startsWith("/admin")
+    ? "管理后台"
+    : activePath === "/settings"
+    ? "账号设置"
+    : activePath.startsWith("/users/")
+    ? "个人主页"
+    : "全部动态";
+
   return (
     <div className="min-h-screen bg-[#F5F7FA] text-[#18181B]">
       <div className="mx-auto flex min-h-screen max-w-[1440px]">
@@ -77,16 +105,14 @@ export function AppShell({
             </div>
 
             {user && (
-              <div>
-                <p className="mb-2 px-2.5 text-[11px] font-medium tracking-wider text-[#71717A]">
-                  我的空间
-                </p>
+              <div className="border-t border-[#F1F5F9] pt-4">
                 <ul className="space-y-1">
                   <li>
                     <Link
                       href={`/users/${user.id}`}
                       className={`block rounded-lg px-2.5 py-2 text-sm transition-colors ${
-                        activePath === `/users/${user.id}`
+                        activePath === `/users/${user.id}` ||
+                        activePath === "/settings"
                           ? "bg-[#EEF2FF] font-medium text-[#3B5BDB]"
                           : "text-[#52525B] hover:bg-[#F5F7FA] hover:text-[#18181B]"
                       }`}
@@ -96,42 +122,38 @@ export function AppShell({
                   </li>
                   <li>
                     <Link
-                      href="/settings"
-                      className={`block rounded-lg px-2.5 py-2 text-sm transition-colors ${
-                        activePath === "/settings"
+                      href="/messages"
+                      className={`flex items-center justify-between rounded-lg px-2.5 py-2 text-sm transition-colors ${
+                        activePath === "/messages"
                           ? "bg-[#EEF2FF] font-medium text-[#3B5BDB]"
                           : "text-[#52525B] hover:bg-[#F5F7FA] hover:text-[#18181B]"
                       }`}
                     >
-                      账号设置
+                      <span>消息中心</span>
+                      {unreadCount > 0 && (
+                        <span className="rounded-full bg-[#3B5BDB] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
+                          {unreadBadge}
+                        </span>
+                      )}
                     </Link>
                   </li>
+                  {user.role === "ADMIN" && (
+                    <li>
+                      <Link
+                        href="/admin"
+                        className={`block rounded-lg px-2.5 py-2 text-sm transition-colors ${
+                          activePath.startsWith("/admin")
+                            ? "bg-[#EEF2FF] font-medium text-[#3B5BDB]"
+                            : "text-[#52525B] hover:bg-[#F5F7FA] hover:text-[#18181B]"
+                        }`}
+                      >
+                        管理后台
+                      </Link>
+                    </li>
+                  )}
                 </ul>
               </div>
             )}
-
-            <div>
-              <p className="mb-2 px-2.5 text-[11px] font-medium tracking-wider text-[#71717A]">
-                扩展与工具
-              </p>
-              <ul className="space-y-1">
-                <li>
-                  <Link
-                    href="/admin/plugins"
-                    className={`flex items-center justify-between rounded-lg px-2.5 py-2 text-sm transition-colors ${
-                      activePath === "/admin/plugins"
-                        ? "bg-[#EEF2FF] font-medium text-[#3B5BDB]"
-                        : "text-[#52525B] hover:bg-[#F5F7FA] hover:text-[#18181B]"
-                    }`}
-                  >
-                    <span>插件管理</span>
-                    <span className="rounded bg-[#F5F7FA] px-1.5 py-0.5 text-[10px] font-medium text-[#71717A]">
-                      扩展
-                    </span>
-                  </Link>
-                </li>
-              </ul>
-            </div>
           </nav>
 
           {/* 左下角当前用户区域 */}
@@ -191,10 +213,7 @@ export function AppShell({
                 </span>
               </Link>
               <span className="hidden text-sm font-medium text-[#52525B] lg:inline">
-                首页
-                {activeCategory
-                  ? ` / ${FORUM_CATEGORIES.find((c) => c.id === activeCategory)?.label ?? "版块"}`
-                  : " / 全部动态"}
+                首页 / {headerSectionLabel}
               </span>
             </div>
 
@@ -211,7 +230,18 @@ export function AppShell({
                   >
                     + 发帖
                   </Link>
-                  <div className="flex items-center gap-2 lg:hidden">
+                  <div className="flex items-center gap-2.5 lg:hidden">
+                    <Link
+                      href="/messages"
+                      className="relative text-xs font-medium text-[#52525B] hover:text-[#3B5BDB]"
+                    >
+                      消息
+                      {unreadCount > 0 && (
+                        <span className="ml-1 inline-flex rounded-full bg-[#3B5BDB] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
+                          {unreadBadge}
+                        </span>
+                      )}
+                    </Link>
                     <Link
                       href={`/users/${user.id}`}
                       className="text-xs font-medium text-[#52525B]"

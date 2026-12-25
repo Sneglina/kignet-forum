@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { runBeforePublishHooks } from "@/plugins/registry";
 import { isValidCategory } from "@/types/forum";
 
 function sanitizeImageUrls(input: unknown): string[] {
@@ -98,6 +99,17 @@ export async function POST(request: Request) {
     }
     if (!isValidCategory(category)) {
       return NextResponse.json({ error: "所选版块不存在" }, { status: 400 });
+    }
+
+    if (status === "PUBLISHED") {
+      const guard = await runBeforePublishHooks({
+        kind: "post",
+        title,
+        content,
+      });
+      if (!guard.allowed) {
+        return NextResponse.json({ error: guard.reason }, { status: 400 });
+      }
     }
 
     const post = await prisma.post.create({

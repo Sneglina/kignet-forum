@@ -26,6 +26,7 @@ interface SettingsClientProps {
     city: string | null;
     hideReplies: boolean;
     hideGallery: boolean;
+    allowMessages: boolean;
   };
 }
 
@@ -54,6 +55,9 @@ export function SettingsClient({ initialUser }: SettingsClientProps) {
   );
   const [hideGallery, setHideGallery] = useState<boolean>(
     initialUser.hideGallery
+  );
+  const [allowMessages, setAllowMessages] = useState<boolean>(
+    initialUser.allowMessages
   );
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
@@ -166,6 +170,7 @@ export function SettingsClient({ initialUser }: SettingsClientProps) {
           city,
           hideReplies,
           hideGallery,
+          allowMessages,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -562,6 +567,32 @@ export function SettingsClient({ initialUser }: SettingsClientProps) {
               <span
                 className={`block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
                   hideGallery ? "translate-x-5" : "translate-x-0.5"
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 rounded-lg border border-[#E5E9F0] bg-[#F5F7FA] px-4 py-3">
+            <div>
+              <p className="text-xs font-medium text-[#18181B]">
+                允许接收站内私信
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#71717A]">
+                关闭后，其他普通成员将无法向你发起新的站内私信（已有历史对话仍可查看）
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={allowMessages}
+              onClick={() => setAllowMessages((prev) => !prev)}
+              className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
+                allowMessages ? "bg-[#3B5BDB]" : "bg-[#CBD5E1]"
+              }`}
+            >
+              <span
+                className={`block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
+                  allowMessages ? "translate-x-5" : "translate-x-0.5"
                 }`}
               />
             </button>

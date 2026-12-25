@@ -10,6 +10,22 @@ function getSessionSecret(): string {
 }
 
 /**
+ * 用户名白名单校验：仅允许中/日文、英文字母、数字、下划线和短横线
+ * 自动拦截 @、空格/不可见字符、HTML/URL 特殊符号与控制字符
+ */
+export const USERNAME_REGEX = /^[\u4e00-\u9fff\u3040-\u30ff\u31f0-\u31ffA-Za-z0-9_-]+$/;
+
+export function validateUsername(username: string): string | null {
+  if (username.length < 2 || username.length > 20) {
+    return "用户名长度需在 2 到 20 个字符之间";
+  }
+  if (!USERNAME_REGEX.test(username)) {
+    return "用户名仅支持中/日文、英文字母、数字、下划线(_)和短横线(-)，不能包含空格、@ 或特殊符号";
+  }
+  return null;
+}
+
+/**
  * 使用 Node.js 内置 scrypt 对密码进行随机加盐哈希
  */
 export function hashPassword(password: string): string {
@@ -107,6 +123,7 @@ export interface SafeUser {
   city: string | null;
   hideReplies: boolean;
   hideGallery: boolean;
+  allowMessages: boolean;
   createdAt: Date;
 }
 
@@ -138,11 +155,13 @@ export async function getCurrentUser(): Promise<SafeUser | null> {
         city: true,
         hideReplies: true,
         hideGallery: true,
+        allowMessages: true,
         createdAt: true,
       },
     });
     return user;
-  } catch {
+  } catch (error) {
+    console.error("getCurrentUser 查询失败:", error);
     return null;
   }
 }

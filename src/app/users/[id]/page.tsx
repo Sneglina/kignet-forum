@@ -52,6 +52,7 @@ export default async function UserProfilePage({
       city: true,
       hideReplies: true,
       hideGallery: true,
+      allowMessages: true,
       createdAt: true,
     },
   });
@@ -236,6 +237,22 @@ export default async function UserProfilePage({
                   >
                     + 发帖
                   </Link>
+                </div>
+              )}
+              {!isSelf && currentUser && (
+                <div className="flex items-center gap-2 pb-1">
+                  {profileUser.allowMessages || currentUser.role === "ADMIN" ? (
+                    <Link
+                      href={`/messages?tab=dm&to=${profileUser.id}`}
+                      className="rounded-lg bg-[#3B5BDB] px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#314DC0]"
+                    >
+                      发私信
+                    </Link>
+                  ) : (
+                    <span className="rounded-lg border border-[#E5E9F0] bg-[#F5F7FA] px-3 py-1.5 text-xs text-[#71717A]">
+                      对方已关闭私信
+                    </span>
+                  )}
                 </div>
               )}
             </div>

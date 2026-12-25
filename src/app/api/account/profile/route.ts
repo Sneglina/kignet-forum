@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, validateUsername } from "@/lib/auth";
 import {
   isValidCoverTheme,
   isValidIdentity,
@@ -54,12 +54,12 @@ export async function PATCH(request: Request) {
       typeof body.hideReplies === "boolean" ? body.hideReplies : user.hideReplies;
     const hideGallery =
       typeof body.hideGallery === "boolean" ? body.hideGallery : user.hideGallery;
+    const allowMessages =
+      typeof body.allowMessages === "boolean" ? body.allowMessages : user.allowMessages;
 
-    if (username.length < 2 || username.length > 20) {
-      return NextResponse.json(
-        { error: "昵称长度需在 2 到 20 个字符之间" },
-        { status: 400 }
-      );
+    const usernameError = validateUsername(username);
+    if (usernameError) {
+      return NextResponse.json({ error: usernameError }, { status: 400 });
     }
     if (bio.length > 160) {
       return NextResponse.json(
@@ -123,6 +123,7 @@ export async function PATCH(request: Request) {
         city: city || null,
         hideReplies,
         hideGallery,
+        allowMessages,
       },
       select: {
         id: true,
@@ -138,6 +139,7 @@ export async function PATCH(request: Request) {
         city: true,
         hideReplies: true,
         hideGallery: true,
+        allowMessages: true,
         createdAt: true,
       },
     });

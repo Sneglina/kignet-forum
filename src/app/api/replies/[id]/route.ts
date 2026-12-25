@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { runBeforePublishHooks } from "@/plugins/registry";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -16,7 +17,14 @@ export async function PATCH(request: Request, context: RouteContext) {
     const { id } = await context.params;
     const reply = await prisma.reply.findUnique({
       where: { id },
-      select: { id: true, authorId: true },
+      include: {
+        author: {
+          select: { id: true, username: true, role: true, avatarUrl: true },
+        },
+        replyToUser: {
+          select: { id: true, username: true },
+        },
+      },
     });
 
     if (!reply) {
@@ -39,6 +47,20 @@ export async function PATCH(request: Request, context: RouteContext) {
       return NextResponse.json({ error: "回复内容不能超过 2000 字" }, { status: 400 });
     }
 
+    // 无实质变动时直接返回原数据，不写入 editedAt
+    if (content === reply.content.trim()) {
+      return NextResponse.json({ reply, unchanged: true });
+    }
+
+    // 编辑回复同样经过社区友善度守卫校验
+    const guard = await runBeforePublishHooks({
+      kind: "reply",
+      content,
+    });
+    if (!guard.allowed) {
+      return NextResponse.json({ error: guard.reason }, { status: 400 });
+    }
+
     const updated = await prisma.reply.update({
       where: { id },
       data: {
@@ -55,7 +77,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       },
     });
 
-    return NextResponse.json({ reply: updated });
+    return NextResponse.json({ reply: updated, unchanged: false });
   } catch (error) {
     console.error("编辑回复失败:", error);
     return NextResponse.json({ error: "保存失败，请稍后重试" }, { status: 500 });

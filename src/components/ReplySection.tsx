@@ -83,6 +83,7 @@ export function ReplySection({
 
   // 行内编辑状态（主楼层与楼中楼共用）
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editOriginalContent, setEditOriginalContent] = useState("");
   const [editContent, setEditContent] = useState("");
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState("");
@@ -187,6 +188,7 @@ export function ReplySection({
 
   function startEdit(id: string, currentText: string) {
     setEditingId(id);
+    setEditOriginalContent(currentText);
     setEditContent(currentText);
     setEditError("");
   }
@@ -195,6 +197,14 @@ export function ReplySection({
     const trimmed = editContent.trim();
     if (!trimmed) {
       setEditError("回复内容不能为空");
+      return;
+    }
+
+    // 无实质变动时直接收起编辑框，不发请求也不更新编辑时间
+    if (trimmed === editOriginalContent.trim()) {
+      setEditingId(null);
+      setEditContent("");
+      setEditOriginalContent("");
       return;
     }
 

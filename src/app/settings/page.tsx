@@ -26,6 +26,7 @@ export default async function SettingsPage() {
           city: user.city,
           hideReplies: user.hideReplies,
           hideGallery: user.hideGallery,
+          allowMessages: user.allowMessages,
         }}
       />
     </AppShell>

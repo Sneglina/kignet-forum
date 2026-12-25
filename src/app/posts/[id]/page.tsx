@@ -8,6 +8,7 @@ import { ReplySection } from "@/components/ReplySection";
 import { UserAvatar } from "@/components/UserAvatar";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { collectPostDetailPluginData } from "@/plugins/registry";
 import { CATEGORY_MAP, isValidCategory } from "@/types/forum";
 
 interface PostDetailPageProps {
@@ -89,6 +90,15 @@ export default async function PostDetailPage({ params }: PostDetailPageProps) {
     ? CATEGORY_MAP[post.category]
     : null;
   const totalReplyCount = post._count.replies;
+
+  const pluginData = await collectPostDetailPluginData({
+    id: post.id,
+    title: post.title,
+    content: post.content,
+    category: post.category,
+    imageCount: post.images.length,
+    authorName: post.author.username,
+  });
 
   return (
     <AppShell
@@ -173,13 +183,36 @@ export default async function PostDetailPage({ params }: PostDetailPageProps) {
               <span>发布于 {formatDate(post.createdAt)}</span>
               <span>{post.images.length} 张图片</span>
               <span>{totalReplyCount} 条回复</span>
+              {pluginData.badges.map((badge, idx) => (
+                <span
+                  key={`${badge.pluginId}-${idx}`}
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                    badge.tone === "indigo"
+                      ? "bg-[#EEF2FF] text-[#3B5BDB]"
+                      : "border border-[#E5E9F0] bg-[#F5F7FA] text-[#52525B]"
+                  }`}
+                >
+                  {badge.label}
+                </span>
+              ))}
             </div>
           </header>
 
           {/* 图集区 */}
           {post.images.length > 0 && (
-            <div className="mt-5">
+            <div className="mt-5 space-y-3">
               <PostImageGallery images={post.images} title={post.title} />
+              {pluginData.banners.map((banner) => (
+                <div
+                  key={banner.pluginId}
+                  className="rounded-lg border border-[#E5E9F0] bg-[#F8FAFC] px-4 py-2.5 text-xs"
+                >
+                  <p className="font-medium text-[#334155]">{banner.title}</p>
+                  <p className="mt-0.5 leading-relaxed text-[#64748B]">
+                    {banner.description}
+                  </p>
+                </div>
+              ))}
             </div>
           )}
 

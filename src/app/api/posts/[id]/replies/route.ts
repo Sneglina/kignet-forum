@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { runBeforePublishHooks } from "@/plugins/registry";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -16,7 +17,7 @@ export async function POST(request: Request, context: RouteContext) {
     const { id: postId } = await context.params;
     const post = await prisma.post.findUnique({
       where: { id: postId },
-      select: { id: true, status: true, lastFloorNumber: true },
+      select: { id: true, authorId: true, status: true, lastFloorNumber: true },
     });
 
     if (!post || post.status !== "PUBLISHED") {
@@ -39,6 +40,14 @@ export async function POST(request: Request, context: RouteContext) {
     }
     if (content.length > 2000) {
       return NextResponse.json({ error: "回复内容不能超过 2000 字" }, { status: 400 });
+    }
+
+    const guard = await runBeforePublishHooks({
+      kind: "reply",
+      content,
+    });
+    if (!guard.allowed) {
+      return NextResponse.json({ error: guard.reason }, { status: 400 });
     }
 
     // 楼中楼回复（严格保持两级结构）
@@ -83,6 +92,52 @@ export async function POST(request: Request, context: RouteContext) {
         },
       });
 
+      // 为被回复者 / 楼主生成互动通知（不通知自己，且避免重复通知同一人）
+      const snippet = content.slice(0, 120);
+      const notified = new Set<string>([user.id]);
+      const notificationsToCreate: Array<{
+        userId: string;
+        actorId: string;
+        type: string;
+        postId: string;
+        snippet: string;
+      }> = [];
+
+      if (verifiedReplyToUserId && !notified.has(verifiedReplyToUserId)) {
+        notified.add(verifiedReplyToUserId);
+        notificationsToCreate.push({
+          userId: verifiedReplyToUserId,
+          actorId: user.id,
+          type: "SUB_REPLY",
+          postId,
+          snippet,
+        });
+      } else if (!notified.has(targetParent.authorId)) {
+        notified.add(targetParent.authorId);
+        notificationsToCreate.push({
+          userId: targetParent.authorId,
+          actorId: user.id,
+          type: "FLOOR_REPLY",
+          postId,
+          snippet,
+        });
+      }
+
+      if (!notified.has(post.authorId)) {
+        notified.add(post.authorId);
+        notificationsToCreate.push({
+          userId: post.authorId,
+          actorId: user.id,
+          type: "POST_REPLY",
+          postId,
+          snippet,
+        });
+      }
+
+      if (notificationsToCreate.length > 0) {
+        await prisma.notification.createMany({ data: notificationsToCreate });
+      }
+
       return NextResponse.json({ reply }, { status: 201 });
     }
 
@@ -124,6 +179,18 @@ export async function POST(request: Request, context: RouteContext) {
         },
       });
     });
+
+    if (post.authorId !== user.id) {
+      await prisma.notification.create({
+        data: {
+          userId: post.authorId,
+          actorId: user.id,
+          type: "POST_REPLY",
+          postId,
+          snippet: content.slice(0, 120),
+        },
+      });
+    }
 
     return NextResponse.json({ reply }, { status: 201 });
   } catch (error) {

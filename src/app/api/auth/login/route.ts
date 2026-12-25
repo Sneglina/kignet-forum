@@ -9,19 +9,29 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "请求数据格式不正确" }, { status: 400 });
     }
 
-    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const rawIdentifier =
+      typeof body.identifier === "string"
+        ? body.identifier.trim()
+        : typeof body.email === "string"
+        ? body.email.trim()
+        : "";
     const password = typeof body.password === "string" ? body.password : "";
 
-    if (!email || !password) {
-      return NextResponse.json({ error: "请输入邮箱和密码" }, { status: 400 });
+    if (!rawIdentifier || !password) {
+      return NextResponse.json({ error: "请输入用户名或邮箱和密码" }, { status: 400 });
     }
 
-    const user = await prisma.user.findUnique({
-      where: { email },
-    });
+    const isEmail = rawIdentifier.includes("@");
+    const user = isEmail
+      ? await prisma.user.findUnique({
+          where: { email: rawIdentifier.toLowerCase() },
+        })
+      : await prisma.user.findUnique({
+          where: { username: rawIdentifier },
+        });
 
     if (!user || !verifyPassword(password, user.passwordHash)) {
-      return NextResponse.json({ error: "邮箱或密码不正确" }, { status: 401 });
+      return NextResponse.json({ error: "账号或密码不正确" }, { status: 401 });
     }
 
     await createSessionCookie(user.id);
