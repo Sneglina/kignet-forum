@@ -50,6 +50,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     ];
   }
 
+  const isAdmin = user?.role === "ADMIN";
   const [posts, plugins] = await Promise.all([
     prisma.post.findMany({
       where,
@@ -68,7 +69,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
         },
       },
     }),
-    getAllPluginsWithState(),
+    isAdmin ? getAllPluginsWithState() : Promise.resolve([]),
   ]);
   const enabledPlugins = plugins.filter((p) => p.enabled);
 
@@ -268,39 +269,39 @@ export default async function HomePage({ searchParams }: HomePageProps) {
             </ul>
           </div>
 
-          <div className="rounded-xl border border-[#E5E9F0] bg-white p-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[#18181B]">社区扩展插件</h2>
-              <span className="rounded-full bg-[#EEF2FF] px-2 py-0.5 text-[10px] font-medium text-[#3B5BDB]">
-                {enabledPlugins.length} / {plugins.length} 运行中
-              </span>
-            </div>
-            <ul className="mt-2.5 space-y-1.5">
-              {plugins.map((plugin) => (
-                <li
-                  key={plugin.id}
-                  className="flex items-center justify-between text-xs"
-                >
-                  <span className="text-[#52525B]">{plugin.name}</span>
-                  <span
-                    className={`text-[10px] font-medium ${
-                      plugin.enabled ? "text-emerald-600" : "text-[#94A3B8]"
-                    }`}
+          {isAdmin && (
+            <div className="rounded-xl border border-[#E5E9F0] bg-white p-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-[#18181B]">社区扩展插件</h2>
+                <span className="rounded-full bg-[#EEF2FF] px-2 py-0.5 text-[10px] font-medium text-[#3B5BDB]">
+                  {enabledPlugins.length} / {plugins.length} 运行中
+                </span>
+              </div>
+              <ul className="mt-2.5 space-y-1.5">
+                {plugins.map((plugin) => (
+                  <li
+                    key={plugin.id}
+                    className="flex items-center justify-between text-xs"
                   >
-                    {plugin.enabled ? "已启用" : "已停用"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {user?.role === "ADMIN" && (
+                    <span className="text-[#52525B]">{plugin.name}</span>
+                    <span
+                      className={`text-[10px] font-medium ${
+                        plugin.enabled ? "text-emerald-600" : "text-[#94A3B8]"
+                      }`}
+                    >
+                      {plugin.enabled ? "已启用" : "已停用"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
               <Link
                 href="/admin/plugins"
                 className="mt-3 inline-flex rounded-lg border border-[#E5E9F0] bg-[#F5F7FA] px-3 py-1.5 text-xs font-medium text-[#3B5BDB] transition-colors hover:bg-[#EEF2FF]"
               >
                 前往插件管理 →
               </Link>
-            )}
-          </div>
+            </div>
+          )}
         </aside>
       </div>
     </AppShell>
