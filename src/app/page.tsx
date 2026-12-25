@@ -61,12 +61,8 @@ export default async function HomePage({ searchParams }: HomePageProps) {
         take: 1,
         select: { url: true },
       },
-      replies: {
-        where: { isDeleted: false },
-        select: { id: true },
-      },
       _count: {
-        select: { images: true },
+        select: { images: true, replies: true },
       },
     },
   });
@@ -234,7 +230,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                             {post.author.username}
                           </span>
                         </span>
-                        <span>{post.replies.length} 回复</span>
+                        <span>{post._count.replies} 回复</span>
                       </div>
                     </div>
                   </Link>

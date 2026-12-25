@@ -16,7 +16,7 @@ export async function POST(request: Request, context: RouteContext) {
     const { id: postId } = await context.params;
     const post = await prisma.post.findUnique({
       where: { id: postId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, lastFloorNumber: true },
     });
 
     if (!post || post.status !== "PUBLISHED") {
@@ -29,6 +29,11 @@ export async function POST(request: Request, context: RouteContext) {
     }
 
     const content = typeof body.content === "string" ? body.content.trim() : "";
+    const rawParentId =
+      typeof body.parentId === "string" ? body.parentId.trim() : "";
+    const rawReplyToUserId =
+      typeof body.replyToUserId === "string" ? body.replyToUserId.trim() : "";
+
     if (content.length < 1) {
       return NextResponse.json({ error: "回复内容不能为空" }, { status: 400 });
     }
@@ -36,26 +41,85 @@ export async function POST(request: Request, context: RouteContext) {
       return NextResponse.json({ error: "回复内容不能超过 2000 字" }, { status: 400 });
     }
 
-    // 在事务中分配永久递增楼层号，删除旧楼层也不会重排
+    // 楼中楼回复（严格保持两级结构）
+    if (rawParentId) {
+      const targetParent = await prisma.reply.findUnique({
+        where: { id: rawParentId },
+        select: { id: true, postId: true, parentId: true, authorId: true },
+      });
+      if (!targetParent || targetParent.postId !== postId) {
+        return NextResponse.json({ error: "回复的目标楼层不存在" }, { status: 404 });
+      }
+
+      const rootParentId = targetParent.parentId ?? targetParent.id;
+
+      let verifiedReplyToUserId: string | null = null;
+      if (rawReplyToUserId) {
+        const targetUser = await prisma.user.findUnique({
+          where: { id: rawReplyToUserId },
+          select: { id: true },
+        });
+        if (targetUser) {
+          verifiedReplyToUserId = targetUser.id;
+        }
+      }
+
+      const reply = await prisma.reply.create({
+        data: {
+          content,
+          floorNumber: 0,
+          postId,
+          authorId: user.id,
+          parentId: rootParentId,
+          replyToUserId: verifiedReplyToUserId,
+        },
+        include: {
+          author: {
+            select: { id: true, username: true, role: true, avatarUrl: true },
+          },
+          replyToUser: {
+            select: { id: true, username: true },
+          },
+        },
+      });
+
+      return NextResponse.json({ reply }, { status: 201 });
+    }
+
+    // 主楼层回复：使用 Post.lastFloorNumber 永久单调递增，删除楼层也不重排
     const reply = await prisma.$transaction(async (tx) => {
-      const lastReply = await tx.reply.findFirst({
-        where: { postId },
+      const currentPost = await tx.post.findUnique({
+        where: { id: postId },
+        select: { lastFloorNumber: true },
+      });
+      const maxExisting = await tx.reply.findFirst({
+        where: { postId, parentId: null },
         orderBy: { floorNumber: "desc" },
         select: { floorNumber: true },
       });
-      const nextFloor = (lastReply?.floorNumber ?? 0) + 1;
+
+      const nextFloor =
+        Math.max(currentPost?.lastFloorNumber ?? 0, maxExisting?.floorNumber ?? 0) +
+        1;
+
+      await tx.post.update({
+        where: { id: postId },
+        data: { lastFloorNumber: nextFloor },
+      });
 
       return tx.reply.create({
         data: {
           content,
           floorNumber: nextFloor,
-          isDeleted: false,
           postId,
           authorId: user.id,
         },
         include: {
           author: {
             select: { id: true, username: true, role: true, avatarUrl: true },
+          },
+          replyToUser: {
+            select: { id: true, username: true },
           },
         },
       });

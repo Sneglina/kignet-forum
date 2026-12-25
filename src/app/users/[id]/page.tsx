@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { DraftDeleteButton } from "@/components/DraftDeleteButton";
+import { ProfileGalleryManager } from "@/components/ProfileGalleryManager";
 import { UserAvatar } from "@/components/UserAvatar";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -50,6 +51,7 @@ export default async function UserProfilePage({
       characterTags: true,
       city: true,
       hideReplies: true,
+      hideGallery: true,
       createdAt: true,
     },
   });
@@ -71,7 +73,7 @@ export default async function UserProfilePage({
       ? "drafts"
       : "posts";
 
-  const [publishedPosts, drafts, replies, bookmarks] = await Promise.all([
+  const [publishedPosts, drafts, replies, bookmarks, albums] = await Promise.all([
     prisma.post.findMany({
       where: { authorId: profileUser.id, status: "PUBLISHED" },
       orderBy: { createdAt: "desc" },
@@ -80,8 +82,7 @@ export default async function UserProfilePage({
           orderBy: { order: "asc" },
           select: { id: true, url: true },
         },
-        replies: { where: { isDeleted: false }, select: { id: true } },
-        _count: { select: { images: true } },
+        _count: { select: { images: true, replies: true } },
       },
     }),
     isSelf
@@ -95,7 +96,7 @@ export default async function UserProfilePage({
       : Promise.resolve([]),
     isSelf || !profileUser.hideReplies
       ? prisma.reply.findMany({
-          where: { authorId: profileUser.id, isDeleted: false },
+          where: { authorId: profileUser.id },
           orderBy: { createdAt: "desc" },
           take: 50,
           include: {
@@ -121,9 +122,24 @@ export default async function UserProfilePage({
           },
         })
       : Promise.resolve([]),
+    isSelf || !profileUser.hideGallery
+      ? prisma.album.findMany({
+          where: {
+            userId: profileUser.id,
+            ...(isSelf ? {} : { isHidden: false }),
+          },
+          orderBy: { createdAt: "desc" },
+          include: {
+            photos: {
+              orderBy: { createdAt: "desc" },
+              select: { id: true, url: true, caption: true, createdAt: true },
+            },
+          },
+        })
+      : Promise.resolve([]),
   ]);
 
-  const galleryItems = publishedPosts.flatMap((post) =>
+  const postPhotoItems = publishedPosts.flatMap((post) =>
     post.images.map((img) => ({
       id: img.id,
       url: img.url,
@@ -131,6 +147,9 @@ export default async function UserProfilePage({
       postTitle: post.title,
     }))
   );
+
+  const totalGalleryCount =
+    albums.reduce((sum, a) => sum + a.photos.length, 0) + postPhotoItems.length;
 
   const visibleReplies = replies.filter((r) => r.post.status === "PUBLISHED");
 
@@ -192,7 +211,10 @@ export default async function UserProfilePage({
                   </div>
                   <p className="mt-0.5 text-xs text-[#71717A]">
                     加入于 {formatDate(profileUser.createdAt)} ·{" "}
-                    {publishedPosts.length} 篇帖子 · {galleryItems.length} 张返图
+                    {publishedPosts.length} 篇帖子
+                    {!profileUser.hideGallery || isSelf
+                      ? ` · ${totalGalleryCount} 张图集`
+                      : ""}
                     {!profileUser.hideReplies || isSelf
                       ? ` · ${visibleReplies.length} 条回复`
                       : ""}
@@ -260,7 +282,10 @@ export default async function UserProfilePage({
                   : "border-transparent text-[#52525B] hover:text-[#18181B]"
               }`}
             >
-              图集墙（{galleryItems.length}）
+              图集
+              {!profileUser.hideGallery || isSelf
+                ? `（${totalGalleryCount}）`
+                : ""}
             </Link>
             <Link
               href={`/users/${profileUser.id}?tab=replies`}
@@ -334,7 +359,7 @@ export default async function UserProfilePage({
                               {post.title}
                             </h3>
                             <p className="mt-1 text-[11px] text-[#71717A]">
-                              {post._count.images} 张图片 · {post.replies.length} 条回复
+                              {post._count.images} 张图片 · {post._count.replies} 条回复
                             </p>
                           </div>
                           {post.images[0]?.url && (
@@ -352,34 +377,24 @@ export default async function UserProfilePage({
                 </ul>
               ))}
 
-            {activeTab === "gallery" &&
-              (galleryItems.length === 0 ? (
-                <div className="py-10 text-center text-xs text-[#71717A]">
-                  还没有上传过返图或帖子图片。
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-                  {galleryItems.map((item) => (
-                    <Link
-                      key={item.id}
-                      href={`/posts/${item.postId}`}
-                      className="group relative aspect-square overflow-hidden rounded-lg border border-[#E5E9F0] bg-[#F5F7FA]"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={item.url}
-                        alt={item.postTitle}
-                        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.04]"
-                      />
-                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2.5 pb-2 pt-6 opacity-0 transition-opacity group-hover:opacity-100">
-                        <p className="truncate text-[11px] font-medium text-white">
-                          {item.postTitle}
-                        </p>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              ))}
+            {activeTab === "gallery" && (
+              <ProfileGalleryManager
+                isSelf={isSelf}
+                initialHideGallery={profileUser.hideGallery}
+                initialAlbums={albums.map((album) => ({
+                  id: album.id,
+                  name: album.name,
+                  isHidden: album.isHidden,
+                  photos: album.photos.map((photo) => ({
+                    id: photo.id,
+                    url: photo.url,
+                    caption: photo.caption,
+                    createdAt: photo.createdAt.toISOString(),
+                  })),
+                }))}
+                postPhotos={postPhotoItems}
+              />
+            )}
 
             {activeTab === "replies" &&
               (!isSelf && profileUser.hideReplies ? (
@@ -400,7 +415,7 @@ export default async function UserProfilePage({
                           <span className="font-medium text-[#18181B] group-hover:text-[#3B5BDB]">
                             {reply.post.title}
                           </span>{" "}
-                          · #{reply.floorNumber} 楼 · {formatDate(reply.createdAt)}
+                          · {reply.floorNumber > 0 ? `#${reply.floorNumber} 楼` : "楼中楼"} · {formatDate(reply.createdAt)}
                         </p>
                         <p className="mt-1.5 line-clamp-2 text-sm text-[#27272A]">
                           {reply.content}

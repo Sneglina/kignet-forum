@@ -25,6 +25,7 @@ export default async function SettingsPage() {
           characterTags: user.characterTags,
           city: user.city,
           hideReplies: user.hideReplies,
+          hideGallery: user.hideGallery,
         }}
       />
     </AppShell>

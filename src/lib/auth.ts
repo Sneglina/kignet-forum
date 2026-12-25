@@ -106,6 +106,7 @@ export interface SafeUser {
   characterTags: string | null;
   city: string | null;
   hideReplies: boolean;
+  hideGallery: boolean;
   createdAt: Date;
 }
 
@@ -136,6 +137,7 @@ export async function getCurrentUser(): Promise<SafeUser | null> {
         characterTags: true,
         city: true,
         hideReplies: true,
+        hideGallery: true,
         createdAt: true,
       },
     });

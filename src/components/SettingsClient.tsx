@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { ChangeEvent, FormEvent, useState } from "react";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { UserAvatar } from "@/components/UserAvatar";
 import {
   KIG_IDENTITIES,
@@ -24,6 +25,7 @@ interface SettingsClientProps {
     characterTags: string | null;
     city: string | null;
     hideReplies: boolean;
+    hideGallery: boolean;
   };
 }
 
@@ -49,6 +51,9 @@ export function SettingsClient({ initialUser }: SettingsClientProps) {
   const [city, setCity] = useState<string>(initialUser.city ?? "");
   const [hideReplies, setHideReplies] = useState<boolean>(
     initialUser.hideReplies
+  );
+  const [hideGallery, setHideGallery] = useState<boolean>(
+    initialUser.hideGallery
   );
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
@@ -80,6 +85,7 @@ export function SettingsClient({ initialUser }: SettingsClientProps) {
 
   // 注销账号
   const [deletePassword, setDeletePassword] = useState("");
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteMsg, setDeleteMsg] = useState<string | null>(null);
 
@@ -159,6 +165,7 @@ export function SettingsClient({ initialUser }: SettingsClientProps) {
           characterTags,
           city,
           hideReplies,
+          hideGallery,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -241,15 +248,17 @@ export function SettingsClient({ initialUser }: SettingsClientProps) {
     }
   }
 
-  async function handleDeleteAccount(event: FormEvent) {
+  function handleDeleteAccountSubmit(event: FormEvent) {
     event.preventDefault();
     setDeleteMsg(null);
+    if (!deletePassword) {
+      setDeleteMsg("请先输入当前密码");
+      return;
+    }
+    setDeleteConfirmOpen(true);
+  }
 
-    const confirmed = window.confirm(
-      "确定要永久注销你的账号吗？你的帖子、草稿、图片记录和回复都会被清除且无法恢复。"
-    );
-    if (!confirmed) return;
-
+  async function confirmDeleteAccount() {
     setDeleting(true);
     try {
       const res = await fetch("/api/account", {
@@ -260,12 +269,14 @@ export function SettingsClient({ initialUser }: SettingsClientProps) {
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
         setDeleteMsg(data.error || "注销失败");
+        setDeleteConfirmOpen(false);
         return;
       }
       router.push("/");
       router.refresh();
     } catch {
       setDeleteMsg("网络请求失败");
+      setDeleteConfirmOpen(false);
     } finally {
       setDeleting(false);
     }
@@ -503,30 +514,58 @@ export function SettingsClient({ initialUser }: SettingsClientProps) {
         </div>
 
         {/* 隐私开关 */}
-        <div className="flex items-center justify-between gap-4 rounded-lg border border-[#E5E9F0] bg-[#F5F7FA] px-4 py-3">
-          <div>
-            <p className="text-xs font-medium text-[#18181B]">
-              对外隐藏我的回复记录
-            </p>
-            <p className="mt-0.5 text-[11px] text-[#71717A]">
-              开启后，其他用户访问你的个人主页时无法查看你的回帖列表（你自己仍可查看）
-            </p>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={hideReplies}
-            onClick={() => setHideReplies((prev) => !prev)}
-            className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-              hideReplies ? "bg-[#3B5BDB]" : "bg-[#CBD5E1]"
-            }`}
-          >
-            <span
-              className={`block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
-                hideReplies ? "translate-x-5" : "translate-x-0.5"
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-4 rounded-lg border border-[#E5E9F0] bg-[#F5F7FA] px-4 py-3">
+            <div>
+              <p className="text-xs font-medium text-[#18181B]">
+                对外隐藏我的回复记录
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#71717A]">
+                开启后，其他用户访问你的个人主页时无法查看你的回帖列表（你自己仍可查看）
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={hideReplies}
+              onClick={() => setHideReplies((prev) => !prev)}
+              className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
+                hideReplies ? "bg-[#3B5BDB]" : "bg-[#CBD5E1]"
               }`}
-            />
-          </button>
+            >
+              <span
+                className={`block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
+                  hideReplies ? "translate-x-5" : "translate-x-0.5"
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 rounded-lg border border-[#E5E9F0] bg-[#F5F7FA] px-4 py-3">
+            <div>
+              <p className="text-xs font-medium text-[#18181B]">
+                对外隐藏我的全部图集
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#71717A]">
+                开启后，其他用户访问你的个人主页「图集」时无法查看任何相册分组与返图（你自己仍可管理）
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={hideGallery}
+              onClick={() => setHideGallery((prev) => !prev)}
+              className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
+                hideGallery ? "bg-[#3B5BDB]" : "bg-[#CBD5E1]"
+              }`}
+            >
+              <span
+                className={`block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
+                  hideGallery ? "translate-x-5" : "translate-x-0.5"
+                }`}
+              />
+            </button>
+          </div>
         </div>
 
         {profileMsg && (
@@ -711,7 +750,7 @@ export function SettingsClient({ initialUser }: SettingsClientProps) {
 
       {/* 注销账号 */}
       <form
-        onSubmit={handleDeleteAccount}
+        onSubmit={handleDeleteAccountSubmit}
         autoComplete="off"
         className="space-y-4 rounded-xl border border-red-200 bg-white p-6"
       >
@@ -719,7 +758,7 @@ export function SettingsClient({ initialUser }: SettingsClientProps) {
           注销账号（不可恢复）
         </h2>
         <p className="text-xs leading-relaxed text-[#52525B]">
-          注销后，你的账号、已发布帖子、草稿箱、收藏和回复将被永久清除。
+          注销后，你的账号、已发布帖子、草稿箱、图集、收藏和回复将被永久清除。
           {initialUser.role === "ADMIN" &&
             "（安全保护：若当前账号是全站唯一管理员，系统将拦截注销，需先指定其他管理员。）"}
         </p>
@@ -748,6 +787,17 @@ export function SettingsClient({ initialUser }: SettingsClientProps) {
           </div>
         )}
       </form>
+
+      <ConfirmDialog
+        open={deleteConfirmOpen}
+        title="永久注销账号"
+        description="确定要永久注销你的账号吗？你的帖子、草稿、图集和回复都会被清除且无法恢复。"
+        confirmText="确认永久注销"
+        danger
+        loading={deleting}
+        onConfirm={confirmDeleteAccount}
+        onCancel={() => setDeleteConfirmOpen(false)}
+      />
     </div>
   );
 }

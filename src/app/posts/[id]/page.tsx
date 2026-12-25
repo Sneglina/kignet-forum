@@ -39,15 +39,27 @@ export default async function PostDetailPage({ params }: PostDetailPageProps) {
         select: { id: true, url: true, order: true },
       },
       replies: {
+        where: { parentId: null },
         orderBy: { floorNumber: "asc" },
         include: {
           author: {
             select: { id: true, username: true, role: true, avatarUrl: true },
           },
+          children: {
+            orderBy: { createdAt: "asc" },
+            include: {
+              author: {
+                select: { id: true, username: true, role: true, avatarUrl: true },
+              },
+              replyToUser: {
+                select: { id: true, username: true },
+              },
+            },
+          },
         },
       },
       _count: {
-        select: { bookmarks: true },
+        select: { bookmarks: true, replies: true },
       },
     },
   });
@@ -76,7 +88,7 @@ export default async function PostDetailPage({ params }: PostDetailPageProps) {
   const categoryMeta = isValidCategory(post.category)
     ? CATEGORY_MAP[post.category]
     : null;
-  const activeReplyCount = post.replies.filter((r) => !r.isDeleted).length;
+  const totalReplyCount = post._count.replies;
 
   return (
     <AppShell
@@ -160,7 +172,7 @@ export default async function PostDetailPage({ params }: PostDetailPageProps) {
               </Link>
               <span>发布于 {formatDate(post.createdAt)}</span>
               <span>{post.images.length} 张图片</span>
-              <span>{activeReplyCount} 条回复</span>
+              <span>{totalReplyCount} 条回复</span>
             </div>
           </header>
 
@@ -187,9 +199,17 @@ export default async function PostDetailPage({ params }: PostDetailPageProps) {
               id: reply.id,
               content: reply.content,
               floorNumber: reply.floorNumber,
-              isDeleted: reply.isDeleted,
               createdAt: reply.createdAt.toISOString(),
+              editedAt: reply.editedAt ? reply.editedAt.toISOString() : null,
               author: reply.author,
+              children: reply.children.map((child) => ({
+                id: child.id,
+                content: child.content,
+                createdAt: child.createdAt.toISOString(),
+                editedAt: child.editedAt ? child.editedAt.toISOString() : null,
+                author: child.author,
+                replyToUser: child.replyToUser,
+              })),
             }))}
             currentUserId={user?.id ?? null}
             currentUserRole={user?.role ?? null}

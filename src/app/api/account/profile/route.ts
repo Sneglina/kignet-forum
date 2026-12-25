@@ -23,6 +23,21 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "请求数据格式不正确" }, { status: 400 });
     }
 
+    // 支持图集页一键切换 hideGallery 快捷更新
+    const keys = Object.keys(body);
+    if (
+      keys.length === 1 &&
+      keys[0] === "hideGallery" &&
+      typeof body.hideGallery === "boolean"
+    ) {
+      const updated = await prisma.user.update({
+        where: { id: user.id },
+        data: { hideGallery: body.hideGallery },
+        select: { id: true, hideGallery: true },
+      });
+      return NextResponse.json({ user: updated });
+    }
+
     const username = typeof body.username === "string" ? body.username.trim() : "";
     const bio = typeof body.bio === "string" ? body.bio.trim() : "";
     const rawAvatar = typeof body.avatarUrl === "string" ? body.avatarUrl.trim() : "";
@@ -37,6 +52,8 @@ export async function PATCH(request: Request) {
     const city = typeof body.city === "string" ? body.city.trim() : "";
     const hideReplies =
       typeof body.hideReplies === "boolean" ? body.hideReplies : user.hideReplies;
+    const hideGallery =
+      typeof body.hideGallery === "boolean" ? body.hideGallery : user.hideGallery;
 
     if (username.length < 2 || username.length > 20) {
       return NextResponse.json(
@@ -105,6 +122,7 @@ export async function PATCH(request: Request) {
         characterTags: parsedCharacters.length > 0 ? parsedCharacters.join(",") : null,
         city: city || null,
         hideReplies,
+        hideGallery,
       },
       select: {
         id: true,
@@ -119,6 +137,7 @@ export async function PATCH(request: Request) {
         characterTags: true,
         city: true,
         hideReplies: true,
+        hideGallery: true,
         createdAt: true,
       },
     });

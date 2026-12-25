@@ -21,23 +21,27 @@ model User {
   characterTags String?  // 逗号分隔的常出角色/娃设标签
   city          String?
   hideReplies   Boolean  @default(false)
+  hideGallery   Boolean  @default(false)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  posts     Post[]
-  replies   Reply[]
-  bookmarks Bookmark[]
+  posts           Post[]
+  replies         Reply[]    @relation("ReplyAuthor")
+  targetedReplies Reply[]    @relation("ReplyTargetUser")
+  bookmarks       Bookmark[]
+  albums          Album[]
 }
 
 model Post {
-  id        String   @id @default(cuid())
-  title     String
-  content   String
-  category  String   @default("photos") // photos | chat | qa | events
-  status    String   @default("PUBLISHED") // PUBLISHED | DRAFT
-  authorId  String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id              String   @id @default(cuid())
+  title           String
+  content         String
+  category        String   @default("photos") // photos | chat | qa | events
+  status          String   @default("PUBLISHED") // PUBLISHED | DRAFT
+  lastFloorNumber Int      @default(0)
+  authorId        String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   author    User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
   images    PostImage[]
@@ -56,17 +60,44 @@ model PostImage {
 }
 
 model Reply {
-  id          String   @id @default(cuid())
-  content     String
-  floorNumber Int      @default(1)
-  isDeleted   Boolean  @default(false)
-  postId      String
-  authorId    String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id            String    @id @default(cuid())
+  content       String
+  floorNumber   Int       @default(0) // 主楼层 >= 1，楼中楼为 0
+  postId        String
+  authorId      String
+  parentId      String?
+  replyToUserId String?
+  editedAt      DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
-  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
-  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  post        Post    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author      User    @relation("ReplyAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  parent      Reply?  @relation("ReplyThread", fields: [parentId], references: [id], onDelete: Cascade)
+  children    Reply[] @relation("ReplyThread")
+  replyToUser User?   @relation("ReplyTargetUser", fields: [replyToUserId], references: [id], onDelete: SetNull)
+}
+
+model Album {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  isHidden  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  photos AlbumPhoto[]
+}
+
+model AlbumPhoto {
+  id        String   @id @default(cuid())
+  albumId   String
+  url       String
+  caption   String?
+  createdAt DateTime @default(now())
+
+  album Album @relation(fields: [albumId], references: [id], onDelete: Cascade)
 }
 
 model Bookmark {
