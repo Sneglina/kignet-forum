@@ -51,7 +51,9 @@ export async function POST(request: Request) {
       }
     }
 
-    const useVercelBlob = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+    const useVercelBlob = Boolean(
+      process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID
+    );
 
     if (useVercelBlob) {
       const urls: string[] = [];
