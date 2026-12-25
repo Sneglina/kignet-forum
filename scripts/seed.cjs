@@ -1,5 +1,6 @@
 if (!process.env.DATABASE_URL) {
-  process.env.DATABASE_URL = "file:./dev.db";
+  console.error("请先设置环境变量 DATABASE_URL（例如 Neon PostgreSQL 连接串）后再运行种子脚本。");
+  process.exit(1);
 }
 
 const crypto = require("crypto");

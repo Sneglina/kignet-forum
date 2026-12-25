@@ -2,16 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { runBeforePublishHooks } from "@/plugins/registry";
+import { sanitizeUploadUrls } from "@/lib/uploads";
 import { isValidCategory } from "@/types/forum";
-
-function sanitizeImageUrls(input: unknown): string[] {
-  if (!Array.isArray(input)) return [];
-  return input
-    .filter((u): u is string => typeof u === "string")
-    .map((u) => u.trim())
-    .filter((u) => /^\/uploads\/[a-zA-Z0-9._-]+$/.test(u))
-    .slice(0, 9);
-}
 
 export async function GET(request: Request) {
   try {
@@ -77,7 +69,7 @@ export async function POST(request: Request) {
     const content = typeof body.content === "string" ? body.content.trim() : "";
     const category = typeof body.category === "string" ? body.category.trim() : "photos";
     const status = body.status === "DRAFT" ? "DRAFT" : "PUBLISHED";
-    const imageUrls = sanitizeImageUrls(body.imageUrls);
+    const imageUrls = sanitizeUploadUrls(body.imageUrls);
 
     if (title.length < 2 || title.length > 80) {
       return NextResponse.json(

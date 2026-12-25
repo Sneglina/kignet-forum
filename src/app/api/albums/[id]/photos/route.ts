@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { sanitizeUploadUrls } from "@/lib/uploads";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -27,12 +28,7 @@ export async function POST(request: Request, context: RouteContext) {
     }
 
     const body = await request.json().catch(() => null);
-    const rawUrls = body && Array.isArray(body.urls) ? body.urls : [];
-    const urls = rawUrls
-      .filter((u: unknown): u is string => typeof u === "string")
-      .map((u: string) => u.trim())
-      .filter((u: string) => /^\/uploads\/[a-zA-Z0-9._-]+$/.test(u))
-      .slice(0, 9);
+    const urls = sanitizeUploadUrls(body?.urls, 9);
 
     if (urls.length === 0) {
       return NextResponse.json({ error: "没有可保存的有效图片" }, { status: 400 });

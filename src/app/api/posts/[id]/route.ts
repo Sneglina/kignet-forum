@@ -2,16 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { runBeforePublishHooks } from "@/plugins/registry";
+import { sanitizeUploadUrls } from "@/lib/uploads";
 import { isValidCategory } from "@/types/forum";
-
-function sanitizeImageUrls(input: unknown): string[] {
-  if (!Array.isArray(input)) return [];
-  return input
-    .filter((u): u is string => typeof u === "string")
-    .map((u) => u.trim())
-    .filter((u) => /^\/uploads\/[a-zA-Z0-9._-]+$/.test(u))
-    .slice(0, 9);
-}
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -85,7 +77,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       body.status === "DRAFT" || body.status === "PUBLISHED"
         ? body.status
         : existing.status;
-    const imageUrls = sanitizeImageUrls(body.imageUrls);
+    const imageUrls = sanitizeUploadUrls(body.imageUrls);
 
     if (title.length < 2 || title.length > 80) {
       return NextResponse.json(

@@ -1,15 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, validateUsername } from "@/lib/auth";
+import { isSafeUploadUrl } from "@/lib/uploads";
 import {
   isValidCoverTheme,
   isValidIdentity,
   parseCharacterTags,
 } from "@/types/forum";
-
-function isSafeUploadUrl(url: string): boolean {
-  return /^\/uploads\/[a-zA-Z0-9._-]+$/.test(url);
-}
 
 export async function PATCH(request: Request) {
   const user = await getCurrentUser();

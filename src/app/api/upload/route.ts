@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import path from "path";
 import { mkdir, writeFile } from "fs/promises";
+import { put } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 
@@ -48,6 +49,28 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
+    }
+
+    const useVercelBlob = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+
+    if (useVercelBlob) {
+      const urls: string[] = [];
+      for (const file of files) {
+        const ext = ALLOWED_TYPES[file.type];
+        const filename = `${Date.now()}-${crypto.randomUUID()}${ext}`;
+        const blob = await put(`uploads/${filename}`, file, {
+          access: "public",
+        });
+        urls.push(blob.url);
+      }
+      return NextResponse.json({ urls }, { status: 201 });
+    }
+
+    if (process.env.VERCEL) {
+      return NextResponse.json(
+        { error: "云端图片存储尚未配置，请在 Vercel 项目的 Storage 中开通 Vercel Blob" },
+        { status: 503 }
+      );
     }
 
     const uploadDir = path.join(process.cwd(), "public", "uploads");
