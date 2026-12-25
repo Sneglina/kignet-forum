@@ -21,7 +21,7 @@ export function AppShell({
     <div className="min-h-screen bg-[#F5F7FA] text-[#18181B]">
       <div className="mx-auto flex min-h-screen max-w-[1440px]">
         {/* 左侧固定导航栏 */}
-        <aside className="hidden w-60 shrink-0 flex-col border-r border-[#E5E9F0] bg-white lg:flex">
+        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-[#E5E9F0] bg-white lg:flex">
           <div className="flex h-16 items-center gap-2.5 border-b border-[#E5E9F0] px-5">
             <Link href="/" className="flex items-center gap-2.5">
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#3B5BDB] text-sm font-bold text-white">

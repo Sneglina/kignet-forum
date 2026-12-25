@@ -311,9 +311,6 @@ export function ReplySection({
         <h2 className="text-sm font-semibold text-[#18181B]">
           全部回复（{totalCount}）
         </h2>
-        <span className="text-xs text-[#71717A]">
-          楼层号永久锁定 · 支持楼中楼互动
-        </span>
       </div>
 
       {replies.length === 0 ? (
@@ -671,7 +668,7 @@ export function ReplySection({
               htmlFor="reply-input"
               className="block text-xs font-medium text-[#52525B]"
             >
-              发表新楼层回复
+              发表回复
             </label>
             <textarea
               id="reply-input"
@@ -727,11 +724,9 @@ export function ReplySection({
         open={deleteTarget !== null}
         title="删除回复"
         description={
-          deleteTarget?.parentId
-            ? "确定要删除这条楼中楼回复吗？删除后将无法恢复。"
-            : deleteTarget?.hasChildren
-            ? "确定要删除这条楼层回复吗？该楼层及其下方的楼中楼回复都会被直接删除，其余楼层号保持不变。"
-            : "确定要删除这条楼层回复吗？删除后不会保留占位，其余楼层号保持不变。"
+          deleteTarget?.hasChildren
+            ? "确定要删除这条回复吗？该楼层下的楼中楼也会一并删除，删除后无法恢复。"
+            : "确定要删除这条回复吗？删除后无法恢复。"
         }
         confirmText="确认删除"
         danger
